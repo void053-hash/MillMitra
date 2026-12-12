@@ -26,7 +26,18 @@ data class GeminiContent(
 
 data class GeminiPart(
     @SerializedName("text")
-    val text: String
+    val text: String? = null,
+
+    @SerializedName("inlineData")
+    val inlineData: GeminiInlineData? = null
+)
+
+data class GeminiInlineData(
+    @SerializedName("mimeType")
+    val mimeType: String,
+
+    @SerializedName("data")
+    val data: String
 )
 
 data class GeminiThinkingConfig(
@@ -70,7 +81,7 @@ data class GeminiResponse(
     fun extractText(): String? {
         val candidate = candidates?.firstOrNull()
         val parts = candidate?.content?.parts
-        return parts?.joinToString(separator = "\n") { it.text }?.trim()
+        return parts?.mapNotNull { it.text }?.joinToString(separator = "\n")?.trim()
     }
 }
 

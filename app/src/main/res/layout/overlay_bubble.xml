@@ -2,64 +2,69 @@
 <com.millmitra.app.ui.view.DraggableBubbleLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/bubbleRoot"
     android:layout_width="wrap_content"
-    android:layout_height="56dp"
+    android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:background="@drawable/bg_bubble_dock"
-    android:paddingStart="6dp"
+    android:paddingStart="8dp"
     android:paddingEnd="8dp"
-    android:elevation="14dp">
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp"
+    android:clipChildren="true"
+    android:clipToPadding="false"
+    android:elevation="16dp">
 
     <!-- Draggable Logo / MillMitra Anchor -->
     <ImageView
         android:id="@+id/ivDragHandle"
-        android:layout_width="42dp"
-        android:layout_height="42dp"
-        android:padding="9dp"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:padding="7dp"
         android:src="@drawable/ic_factory"
-        android:tint="#F8FAFC"
+        android:tint="#94A3B8"
         android:contentDescription="Drag MillMitra" />
 
-    <!-- Divider -->
+    <!-- Subtle Vertical Hairline Divider -->
     <View
         android:layout_width="1dp"
-        android:layout_height="24dp"
-        android:background="#334155"
+        android:layout_height="22dp"
+        android:background="#273449"
         android:layout_marginStart="2dp"
-        android:layout_marginEnd="4dp" />
+        android:layout_marginEnd="6dp" />
 
-    <!-- Action 1: Translate (Decode Clipboard: English -> Hinglish) -->
+    <!-- Action 1: Decode Written Message (Notepad & Pen) -->
     <ImageButton
         android:id="@+id/btnActionTranslate"
-        android:layout_width="42dp"
-        android:layout_height="42dp"
-        android:background="@android:color/transparent"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/bg_dock_tile_blue"
         android:src="@drawable/ic_translate"
-        android:tint="#F8FAFC"
-        android:padding="8dp"
-        android:contentDescription="Decode Clipboard" />
+        android:tint="#60A5FA"
+        android:padding="9dp"
+        android:layout_marginEnd="6dp"
+        android:contentDescription="Decode Message to Hindi" />
 
-    <!-- Action 2: Dictate (Mic: Voice -> English Shift Report) -->
+    <!-- Action 2: Unlimited Voice Dictation -->
     <ImageButton
         android:id="@+id/btnActionMic"
-        android:layout_width="42dp"
-        android:layout_height="42dp"
-        android:background="@android:color/transparent"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/bg_dock_tile_emerald"
         android:src="@drawable/ic_mic"
-        android:tint="#F8FAFC"
-        android:padding="8dp"
-        android:contentDescription="Dictate Shift Report" />
+        android:tint="#34D399"
+        android:padding="9dp"
+        android:contentDescription="Record Unlimited Shift Note" />
 
     <!-- Dismiss Button (Revealed on Tap and Hold) -->
     <ImageButton
         android:id="@+id/btnDismissOverlay"
-        android:layout_width="38dp"
-        android:layout_height="38dp"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:background="@drawable/bg_dismiss_pill"
         android:src="@drawable/ic_close"
         android:tint="#FFFFFF"
         android:padding="9dp"
-        android:layout_marginStart="4dp"
+        android:layout_marginStart="6dp"
         android:visibility="gone"
         android:contentDescription="Close MillMitra Floating Dock" />
 

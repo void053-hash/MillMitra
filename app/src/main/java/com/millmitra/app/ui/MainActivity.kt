@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -36,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var historyAdapter: HistoryAdapter
+    private var isSyncingSwitch = false
     private val clipboardManager by lazy {
         getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     }
@@ -69,6 +71,8 @@ class MainActivity : AppCompatActivity() {
         setupRecyclerView()
         setupApiKeyCard()
         setupServiceToggle()
+        setupQuickActions()
+        setupSearchFilter()
         setupPermissionCard()
         observeHistory()
     }
@@ -220,6 +224,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupServiceToggle() {
         binding.switchOverlayService.setOnCheckedChangeListener { _, isChecked ->
+            if (isSyncingSwitch) return@setOnCheckedChangeListener
             if (isChecked) {
                 if (!MillMitraOverlayService.isRunning) {
                     if (!Settings.canDrawOverlays(this)) {
@@ -235,6 +240,48 @@ class MainActivity : AppCompatActivity() {
                     stopOverlayService()
                 }
             }
+        }
+    }
+
+    private fun setupQuickActions() {
+        binding.btnQuickDecode.setOnClickListener {
+            launchOverlayAction(MillMitraOverlayService.ACTION_OPEN_DECODE)
+        }
+        binding.btnQuickDictate.setOnClickListener {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+                Toast.makeText(this, "Please allow Microphone permission first.", Toast.LENGTH_SHORT).show()
+                requestMicPermission()
+                return@setOnClickListener
+            }
+            launchOverlayAction(MillMitraOverlayService.ACTION_START_DICTATE)
+        }
+    }
+
+    private fun launchOverlayAction(actionName: String) {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Please allow 'Display Over Other Apps' first.", Toast.LENGTH_LONG).show()
+            requestOverlayPermission()
+            return
+        }
+        val intent = Intent(this, MillMitraOverlayService::class.java).apply {
+            action = actionName
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+        isSyncingSwitch = true
+        binding.switchOverlayService.isChecked = true
+        isSyncingSwitch = false
+        binding.tvServiceStatus.text = "● Floating Ball: ON (Active on screen)"
+        binding.tvServiceStatus.setTextColor(ContextCompat.getColor(this, R.color.mill_emerald))
+    }
+
+    private fun setupSearchFilter() {
+        binding.etSearchLogs.doAfterTextChanged { text ->
+            viewModel.setSearchQuery(text?.toString().orEmpty())
         }
     }
 
@@ -325,7 +372,9 @@ class MainActivity : AppCompatActivity() {
     private fun syncSwitchState() {
         val isRunning = MillMitraOverlayService.isRunning
         if (binding.switchOverlayService.isChecked != isRunning) {
+            isSyncingSwitch = true
             binding.switchOverlayService.isChecked = isRunning
+            isSyncingSwitch = false
         }
         if (isRunning) {
             binding.tvServiceStatus.text = "● Floating Ball: ON (Active on screen)"
@@ -344,9 +393,12 @@ class MainActivity : AppCompatActivity() {
                     if (list.isEmpty()) {
                         binding.cardEmptyState.visibility = View.VISIBLE
                         binding.rvHistory.visibility = View.GONE
+                        val hasQuery = !binding.etSearchLogs.text.isNullOrBlank()
+                        binding.etSearchLogs.visibility = if (hasQuery) View.VISIBLE else View.GONE
                     } else {
                         binding.cardEmptyState.visibility = View.GONE
                         binding.rvHistory.visibility = View.VISIBLE
+                        binding.etSearchLogs.visibility = View.VISIBLE
                     }
                 }
             }

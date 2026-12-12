@@ -95,10 +95,12 @@
                         android:layout_height="wrap_content">
 
                         <LinearLayout
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:orientation="vertical"
                             android:layout_alignParentStart="true"
+                            android:layout_toStartOf="@id/switchOverlayService"
+                            android:layout_marginEnd="12dp"
                             android:layout_centerVertical="true">
 
                             <TextView
@@ -136,13 +138,131 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Turn on to activate the draggable floating ball. Tapping it lets you decode mill WhatsApp chats into Hinglish or dictate simple English shift notes from anywhere."
+                        android:text="Turn on to keep the floating dock on screen. Decode English chats into easy Hindi (देवनागरी) or record unlimited shift voice notes without cutoff."
                         android:textColor="@color/text_secondary"
-                        android:textSize="12sp"
+                        android:textSize="12.5sp"
                         android:lineSpacingExtra="2dp"
                         android:layout_marginTop="10dp" />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
+
+            <!-- Quick Action Tiles (Instant Decode / Unlimited Voice Record) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="14dp">
+
+                <androidx.cardview.widget.CardView
+                    android:id="@+id/btnQuickDecode"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="2dp"
+                    app:cardBackgroundColor="#EEF2FF">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:padding="14dp">
+
+                        <ImageView
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_translate"
+                            android:background="@drawable/bg_dock_btn_blue"
+                            app:tint="#FFFFFF"
+                            android:layout_marginEnd="10dp"
+                            android:contentDescription="Decode Message" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Decode Chat"
+                                android:textColor="#1E3A8A"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="English ➔ हिंदी"
+                                android:textColor="#3B82F6"
+                                android:textSize="11.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </androidx.cardview.widget.CardView>
+
+                <androidx.cardview.widget.CardView
+                    android:id="@+id/btnQuickDictate"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="2dp"
+                    app:cardBackgroundColor="#ECFDF5">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:padding="14dp">
+
+                        <ImageView
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_mic"
+                            android:background="@drawable/bg_dock_btn_emerald"
+                            app:tint="#FFFFFF"
+                            android:layout_marginEnd="10dp"
+                            android:contentDescription="Record Voice Note" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Voice Report"
+                                android:textColor="#065F46"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Unlimited Mic"
+                                android:textColor="#059669"
+                                android:textSize="11.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </androidx.cardview.widget.CardView>
+            </LinearLayout>
 
             <!-- Card 2: Permissions Status (Step-by-Step, only if permissions missing) -->
             <androidx.cardview.widget.CardView
@@ -351,7 +471,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Gemini 1.5 Flash API Key"
+                            android:text="Google Gemini API Key"
                             android:textColor="@color/text_primary"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -435,6 +555,22 @@
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true" />
             </RelativeLayout>
+
+            <!-- Live Search Bar for 7-Day Shift & Translation Logs -->
+            <EditText
+                android:id="@+id/etSearchLogs"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:hint="🔍 Search past logs (e.g. wire, couch roll, boiler)..."
+                android:textColor="@color/text_primary"
+                android:textColorHint="#94A3B8"
+                android:textSize="13.5sp"
+                android:singleLine="true"
+                android:imeOptions="actionSearch"
+                android:background="@drawable/bg_search_box"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:layout_marginBottom="12dp" />
 
             <!-- Empty State -->
             <androidx.cardview.widget.CardView

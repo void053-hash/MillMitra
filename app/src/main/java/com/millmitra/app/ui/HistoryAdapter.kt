@@ -1,9 +1,11 @@
 package com.millmitra.app.ui
 
+import android.content.res.ColorStateList
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -24,9 +26,11 @@ class HistoryAdapter(
         fun bind(entry: MillEntry) {
             when (entry.entryType) {
                 EntryType.TRANSLATE_DECODE -> {
-                    binding.tvTypeBadge.text = "DECODE (HINGLISH)"
-                    binding.tvTypeBadge.setBackgroundColor(
-                        ContextCompat.getColor(binding.root.context, R.color.primary)
+                    binding.tvTypeBadge.text = "DECODE (हिंदी)"
+                    binding.tvTypeBadge.setBackgroundResource(R.drawable.bg_chip_blue)
+                    ViewCompat.setBackgroundTintList(
+                        binding.tvTypeBadge,
+                        ColorStateList.valueOf(ContextCompat.getColor(binding.root.context, R.color.primary))
                     )
                     binding.tvTypeBadge.setTextColor(
                         ContextCompat.getColor(binding.root.context, android.R.color.white)
@@ -34,8 +38,10 @@ class HistoryAdapter(
                 }
                 EntryType.DICTATE_REPORT -> {
                     binding.tvTypeBadge.text = "SHIFT REPORT"
-                    binding.tvTypeBadge.setBackgroundColor(
-                        ContextCompat.getColor(binding.root.context, R.color.mill_green)
+                    binding.tvTypeBadge.setBackgroundResource(R.drawable.bg_chip_blue)
+                    ViewCompat.setBackgroundTintList(
+                        binding.tvTypeBadge,
+                        ColorStateList.valueOf(ContextCompat.getColor(binding.root.context, R.color.mill_green))
                     )
                     binding.tvTypeBadge.setTextColor(
                         ContextCompat.getColor(binding.root.context, android.R.color.white)

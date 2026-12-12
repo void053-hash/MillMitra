@@ -123,8 +123,9 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Powered by Google Gemini Flash Lite. MillMitra preserves paper mill keywords in English and converts spoken notes into shift logs."
+        android:text="Powered by Google Gemini 4 &amp; Flash Lite. Decodes mill chats into pure Hindi (देवनागरी) and converts unlimited Hinglish voice notes into crisp English shift reports."
         android:textColor="@color/text_muted"
-        android:textSize="11sp"
+        android:textSize="11.5sp"
+        android:lineSpacingExtra="2dp"
         android:gravity="center" />
 </LinearLayout>

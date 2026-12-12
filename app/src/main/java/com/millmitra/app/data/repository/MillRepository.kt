@@ -19,16 +19,24 @@ class MillRepository(
     private val apiService: GeminiApiService = RetrofitClient.apiService
 ) {
 
-    // Primary active modern models verified with user's key (Flash Lite for sub-second responses)
+    // Primary active modern models verified with user's key (Flash Lite for sub-second responses, Gemini 4 Hydrogen for frontier fallback)
     private val candidateModels = listOf(
         "gemini-flash-lite-latest",
         "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
+        "gemini-4-hydrogen",
+        "gemini-3.1-flash-lite"
+    )
+
+    // Multimodal audio-capable models verified live for direct voice recording understanding
+    private val audioCandidateModels = listOf(
+        "gemini-3.5-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-4-hydrogen",
         "gemini-3.6-flash"
     )
 
     /**
-     * Translates English text to Conversational Hinglish, keeping mill terms in English.
+     * Translates English text to pure Devanagari Hindi, transliterating mill terms phonetically.
      */
     suspend fun translateEnglishToHinglish(englishText: String, apiKey: String): Result<String> {
         val request = RetrofitClient.createTranslateRequest(englishText)
@@ -36,12 +44,14 @@ class MillRepository(
             apiKey = apiKey,
             request = request,
             entryType = EntryType.TRANSLATE_DECODE,
-            inputText = englishText
+            inputText = englishText,
+            models = candidateModels,
+            allowOfflineFallback = true
         )
     }
 
     /**
-     * Converts rough Hinglish speech to a simple, direct English shift report.
+     * Converts rough Hinglish speech text to a simple, direct English shift report.
      */
     suspend fun convertSpeechToReport(hinglishVoiceText: String, apiKey: String): Result<String> {
         val request = RetrofitClient.createReportRequest(hinglishVoiceText)
@@ -49,7 +59,50 @@ class MillRepository(
             apiKey = apiKey,
             request = request,
             entryType = EntryType.DICTATE_REPORT,
-            inputText = hinglishVoiceText
+            inputText = hinglishVoiceText,
+            models = candidateModels,
+            allowOfflineFallback = true
+        )
+    }
+
+    /**
+     * Sends raw recorded audio directly to multimodal Gemini models to eliminate speech-recognition timeouts.
+     */
+    suspend fun convertAudioToReport(
+        base64Audio: String,
+        mimeType: String = "audio/mp4",
+        apiKey: String
+    ): Result<String> {
+        val request = RetrofitClient.createAudioReportRequest(base64Audio, mimeType)
+        return executeWithFallback(
+            apiKey = apiKey,
+            request = request,
+            entryType = EntryType.DICTATE_REPORT,
+            inputText = "Voice Note (Audio)",
+            models = audioCandidateModels,
+            allowOfflineFallback = false
+        )
+    }
+
+    /**
+     * Adjusts thinkingLevel per model family so frontier models (Gemini 4 Hydrogen / 3.6 Flash)
+     * never fail with INVALID_ARGUMENT when falling back from Flash Lite models.
+     */
+    private fun adaptRequestForModel(model: String, request: GeminiRequest): GeminiRequest {
+        val requiresLowThinking = model.startsWith("gemini-4") ||
+                model.contains("3.6-flash") ||
+                model.contains("3.8-flash") ||
+                model.contains("3.5-flash") && !model.contains("lite")
+
+        val baseConfig = request.generationConfig ?: return request
+        val targetLevel = if (requiresLowThinking) "low" else "minimal"
+        val targetMaxTokens = if (requiresLowThinking) baseConfig.maxOutputTokens.coerceAtLeast(850) else baseConfig.maxOutputTokens
+
+        return request.copy(
+            generationConfig = baseConfig.copy(
+                maxOutputTokens = targetMaxTokens,
+                thinkingConfig = com.millmitra.app.data.remote.GeminiThinkingConfig(thinkingLevel = targetLevel)
+            )
         )
     }
 
@@ -61,27 +114,31 @@ class MillRepository(
         apiKey: String,
         request: GeminiRequest,
         entryType: EntryType,
-        inputText: String
+        inputText: String,
+        models: List<String> = candidateModels,
+        allowOfflineFallback: Boolean = true
     ): Result<String> {
         return withContext(Dispatchers.IO) {
             var lastErrorMessage = "Failed to communicate with AI server."
 
-            for (model in candidateModels) {
+            for (model in models) {
                 try {
+                    val modelRequest = adaptRequestForModel(model, request)
                     val response = apiService.generateContent(
                         model = model,
                         apiKey = apiKey,
-                        request = request
+                        request = modelRequest
                     )
 
                     if (response.isSuccessful && response.body() != null) {
                         val text = response.body()?.extractText()
                         if (!text.isNullOrBlank()) {
                             val parsed = com.millmitra.app.util.TextSanitizer.splitReportAndVocab(text)
+                            val resolvedInput = parsed.heardText?.takeIf { it.isNotBlank() } ?: inputText
                             // Automatically record to 7-day local history (save the clean report)
                             saveHistoryEntry(
                                 entryType = entryType,
-                                inputText = inputText,
+                                inputText = resolvedInput,
                                 outputText = parsed.reportText
                             )
                             return@withContext Result.success(text)
@@ -93,13 +150,14 @@ class MillRepository(
                         val rawError = response.errorBody()?.string()
                         lastErrorMessage = parseUserFriendlyErrorMessage(code, rawError)
 
-                        // If model is 404 (not found) or 500/502/503/504 (server temporary overload), try next model in cascade
-                        if (code == 404 || code == 500 || code == 502 || code == 503 || code == 504) {
-                            android.util.Log.w("MillMitra", "Model $model returned $code, trying fallback...")
+                        // If model is 400 (unsupported param), 404, 429 (quota on specific preview), or 5xx, try next model
+                        if (code == 400 && !lastErrorMessage.contains("API Key", ignoreCase = true) ||
+                            code == 404 || code == 500 || code == 502 || code == 503 || code == 504) {
+                            android.util.Log.w("MillMitra", "Model $model returned $code ($lastErrorMessage), trying fallback...")
                             continue
                         }
 
-                        // For auth / invalid key errors or rate limits, don't retry with other models
+                        // For auth / invalid key errors or hard rate limits, don't retry with other models
                         if (code == 400 || code == 401 || code == 403 || code == 429) {
                             return@withContext Result.failure(Exception(lastErrorMessage))
                         }
@@ -111,20 +169,24 @@ class MillRepository(
                 }
             }
 
-            // Offline Resilience: If network is unreachable, provide offline paper mill dictionary fallback!
-            try {
-                val offlineFallback = when (entryType) {
-                    EntryType.TRANSLATE_DECODE -> com.millmitra.app.util.MillOfflineTranslator.decodeEnglishToHindiOffline(inputText)
-                    EntryType.DICTATE_REPORT -> com.millmitra.app.util.MillOfflineTranslator.dictateHinglishToEnglishOffline(inputText)
+            if (allowOfflineFallback) {
+                // Offline Resilience: If network is unreachable, provide offline paper mill dictionary fallback!
+                try {
+                    val offlineFallback = when (entryType) {
+                        EntryType.TRANSLATE_DECODE -> com.millmitra.app.util.MillOfflineTranslator.decodeEnglishToHindiOffline(inputText)
+                        EntryType.DICTATE_REPORT -> com.millmitra.app.util.MillOfflineTranslator.dictateHinglishToEnglishOffline(inputText)
+                    }
+                    saveHistoryEntry(
+                        entryType = entryType,
+                        inputText = inputText,
+                        outputText = offlineFallback
+                    )
+                    return@withContext Result.success(offlineFallback)
+                } catch (e: Exception) {
+                    return@withContext Result.failure(Exception(lastErrorMessage))
                 }
-                saveHistoryEntry(
-                    entryType = entryType,
-                    inputText = inputText,
-                    outputText = offlineFallback
-                )
-                return@withContext Result.success(offlineFallback)
-            } catch (e: Exception) {
-                Result.failure(Exception(lastErrorMessage))
+            } else {
+                return@withContext Result.failure(Exception(lastErrorMessage))
             }
         }
     }

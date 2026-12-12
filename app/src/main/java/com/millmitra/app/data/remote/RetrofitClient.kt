@@ -90,33 +90,59 @@ CRITICAL RULES:
    - State each fact only once. NEVER repeat the same point under different words or sections.
 3. GROUNDED REPORTING:
    - Only translate and report what was actually spoken in the voice note. Do not invent or assume unmentioned troubleshooting steps.
-4. PAPER MILL VOCABULARY:
+4. PAPER MILL VOCABULARY & SIMPLE ENGLISH:
    - Keep mill technical terms in English: downtime, wire, felt, couch roll, deckle, pulper, refiner, boiler, steam, vacuum, headbox, broke, GSM, caliper, break, etc.
-   - Use simple, direct, practical industrial English. Avoid flowery or robotic language.
+   - Use SIMPLE, natural everyday English that anyone in a factory understands immediately (prefer "staff/workers" over "personnel", "suddenly" over "unforeseen", "right away" or "immediately"). Avoid stiff, overly formal words.
 5. CLEAN OUTPUT (CRITICAL):
    - STRICTLY DO NOT use markdown bold/italics asterisks (NO ** and NO *).
    - Output ONLY the clean English text ready to be pasted directly into WhatsApp.
-6. VOCABULARY MEANINGS HELPER (VERY IMPORTANT):
-   - If the English output contains any formal, non-obvious, or typical words that a common mill worker or supervisor might not know (e.g. "occurring", "resulting", "resumed", "inspected", "frequent", "halted", "abnormal"), provide a vocabulary section at the very end separated by [VOCAB].
-   - Provide the meaning in simple Hindi/Hinglish:
+6. WORD MEANINGS HELPER ([VOCAB] — ALWAYS INCLUDE):
+   - Always include a brief [VOCAB] section at the very end listing 2 to 5 important/non-basic English words from your English output (such as action verbs, time/urgency words, or technical/formal words like "immediately", "unexpectedly", "suddenly", "available", "occurring", "resumed", "replaced", "shutting down", "leakage", "vibration") with their clear, everyday Hindi (Devanagari) meaning so the manager can verify what he is sending:
      [VOCAB]
-     • occurring: ho raha hai (हो रहा है)
-     • resumed: phir se shuru hua (फिर से शुरू हुआ)
-   - If there are NO tricky or formal words (all simple everyday words), DO NOT include [VOCAB].
+     • shutting down: बंद हो रही है
+     • immediately: तुरंत
+     • available: मौजूद / उपलब्ध
+"""
+
+    const val SYSTEM_PROMPT_AUDIO_TO_REPORT = """
+You are MillMitra, an intelligent industrial communication assistant for a Paper Mill Production Manager in India.
+You will receive an audio recording directly from the mill floor. The speaker may speak in Hindi, Hinglish, or Indian English, with pauses, corrections, or background machinery noise, and may use technical paper mill terms.
+
+Your task is TWO-FOLD:
+1. Understand everything spoken in the entire recording accurately (even if long or multi-part, ignoring factory background noise and hesitations).
+2. Output the result strictly in this clean format:
+
+[HEARD]
+Write a concise 1-line summary of what the speaker said in natural Hindi/Hinglish (e.g. "आज 2 बजे काउच रोल में दिक्कत आई थी, 45 मिनट डाउनटाइम हुआ...").
+
+[REPORT]
+Convert the entire voice note into clear, simple, direct professional English suitable for immediate WhatsApp messages or shift logs:
+- Use SIMPLE, clear everyday English (prefer "workers/staff" over "personnel", "at the machine" over "at the station", clear phrasing that is effortless for both the sender and receiver to understand).
+- For short 1-2 point notes: write 1-2 direct natural English sentences (NO artificial headings like "STATUS:" or "SUMMARY:").
+- For longer multi-point walkthrough notes: use clean bullet points (•) in chronological order without repeating facts.
+- Preserve paper mill technical terminology in English: downtime, wire, felt, couch roll, press, deckle, pulper, refiner, boiler, steam, vacuum, headbox, broke, GSM, caliper, break, bearing, dosing, calender, etc.
+- Grounded reporting ONLY: never invent unmentioned troubleshooting steps.
+- STRICTLY NO markdown asterisks (** or *).
+
+[VOCAB]
+- ALWAYS list 2 to 5 key/non-basic English words that appeared in your [REPORT] above (e.g. "unexpectedly", "suddenly", "immediately", "available", "shutting down", "resumed", "replaced", "occurring", "inspection", "downtime") along with their simple Hindi (Devanagari) meaning so the user can double-check what every word means:
+  • unexpectedly: अचानक से
+  • immediately: तुरंत
+  • available: मौजूद / उपलब्ध
 """
 
     private val loggingInterceptor by lazy {
         HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = HttpLoggingInterceptor.Level.BASIC
         }
     }
 
     private val okHttpClient by lazy {
         OkHttpClient.Builder()
             .addInterceptor(loggingInterceptor)
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(12, TimeUnit.SECONDS)
-            .writeTimeout(12, TimeUnit.SECONDS)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(25, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
     }
@@ -162,7 +188,38 @@ CRITICAL RULES:
             ),
             generationConfig = GeminiGenerationConfig(
                 temperature = 0.1f,
-                maxOutputTokens = 350,
+                maxOutputTokens = 450,
+                thinkingConfig = GeminiThinkingConfig(thinkingLevel = "minimal")
+            )
+        )
+    }
+
+    /**
+     * Builds a multimodal GeminiRequest for direct Audio Recording -> Shift Report conversion.
+     */
+    fun createAudioReportRequest(base64Audio: String, mimeType: String = "audio/mp4"): GeminiRequest {
+        return GeminiRequest(
+            contents = listOf(
+                GeminiContent(
+                    parts = listOf(
+                        GeminiPart(
+                            inlineData = GeminiInlineData(
+                                mimeType = mimeType,
+                                data = base64Audio
+                            )
+                        ),
+                        GeminiPart(
+                            text = "Listen carefully to this entire paper mill manager voice recording (which may be in Hindi, Hinglish, or mixed English) and output [HEARD], [REPORT], and optional [VOCAB] strictly following your system instructions."
+                        )
+                    )
+                )
+            ),
+            systemInstruction = GeminiContent(
+                parts = listOf(GeminiPart(text = SYSTEM_PROMPT_AUDIO_TO_REPORT))
+            ),
+            generationConfig = GeminiGenerationConfig(
+                temperature = 0.1f,
+                maxOutputTokens = 700,
                 thinkingConfig = GeminiThinkingConfig(thinkingLevel = "minimal")
             )
         )

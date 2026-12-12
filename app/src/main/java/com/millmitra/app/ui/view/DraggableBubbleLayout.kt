@@ -33,22 +33,37 @@ class DraggableBubbleLayout @JvmOverloads constructor(
 
     private val touchSlop: Int = (ViewConfiguration.get(context).scaledTouchSlop).coerceAtLeast(8)
     private var onBubbleLongPress: (() -> Unit)? = null
+    private var isRecordingActive = false
 
-    // Ghost Mode: Auto-dim to 38% opacity after 4s idle so it never blocks reading text
+    // Ghost Mode: Auto-dim to 55% opacity after 4s idle so it never blocks reading text yet stays easy to spot
     private val dimRunnable = Runnable {
-        animate()
-            .alpha(0.38f)
-            .setDuration(400)
-            .start()
+        if (!isRecordingActive) {
+            animate()
+                .alpha(0.55f)
+                .setDuration(400)
+                .start()
+        }
+    }
+
+    fun setRecordingActive(active: Boolean) {
+        isRecordingActive = active
+        if (active) {
+            cancelDim()
+        } else {
+            scheduleDim(3500L)
+        }
     }
 
     fun wakeUp() {
         removeCallbacks(dimRunnable)
         animate().alpha(1.0f).setDuration(150).start()
-        scheduleDim(4000L)
+        if (!isRecordingActive) {
+            scheduleDim(4000L)
+        }
     }
 
     fun scheduleDim(delayMs: Long = 4000L) {
+        if (isRecordingActive) return
         removeCallbacks(dimRunnable)
         postDelayed(dimRunnable, delayMs)
     }

@@ -8,19 +8,33 @@ object TextSanitizer {
 
     data class ParsedReport(
         val reportText: String,
-        val vocabText: String?
+        val vocabText: String?,
+        val heardText: String? = null
     )
 
     fun splitReportAndVocab(rawText: String?): ParsedReport {
-        if (rawText.isNullOrBlank()) return ParsedReport("", null)
+        if (rawText.isNullOrBlank()) return ParsedReport("", null, null)
 
-        val parts = rawText.split(Regex("(?i)\\[vocab\\]"))
+        var working = rawText.trim()
+        var heardText: String? = null
+
+        // Extract optional [HEARD] ... [REPORT] section for multimodal voice notes
+        val heardMatch = Regex("(?is)\\[heard\\]\\s*(.*?)\\s*\\[report\\]").find(working)
+        if (heardMatch != null) {
+            heardText = sanitizeForDisplay(heardMatch.groupValues[1])
+            working = working.substring(heardMatch.range.last + 1).trim()
+        } else {
+            // Also strip standalone [REPORT] header if present
+            working = working.replace(Regex("(?im)^\\[report\\]\\s*"), "").trim()
+        }
+
+        val parts = working.split(Regex("(?i)\\[vocab\\]"))
         val reportText = sanitizeForDisplay(parts[0])
         val vocabText = if (parts.size > 1 && parts[1].isNotBlank()) {
             sanitizeForDisplay(parts[1])
         } else null
 
-        return ParsedReport(reportText, vocabText)
+        return ParsedReport(reportText, vocabText, heardText)
     }
 
     fun sanitizeForDisplay(rawText: String?): String {

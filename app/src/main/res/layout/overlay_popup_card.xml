@@ -4,10 +4,10 @@
     android:id="@+id/cardRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    app:cardCornerRadius="18dp"
-    app:cardElevation="14dp"
+    app:cardCornerRadius="20dp"
+    app:cardElevation="16dp"
     app:cardBackgroundColor="@color/card_surface"
-    android:layout_margin="16dp">
+    android:layout_margin="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -26,24 +26,25 @@
                 android:layout_height="wrap_content"
                 android:text="MillMitra Decode"
                 android:textColor="#3730A3"
-                android:textSize="12.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.03"
                 android:textAllCaps="true"
                 android:background="@drawable/bg_badge_pill"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp"
                 android:layout_alignParentStart="true"
                 android:layout_centerVertical="true" />
 
             <ImageButton
                 android:id="@+id/btnCloseCard"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:src="@drawable/ic_close"
-                android:background="@android:color/transparent"
+                app:tint="#64748B"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
                 android:contentDescription="Close" />
@@ -58,7 +59,7 @@
             android:indeterminate="true"
             android:indeterminateTint="@color/accent_amber"
             android:visibility="gone"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
             android:layout_marginBottom="4dp" />
 
         <!-- Decode Mode Input Box & Actions -->
@@ -67,20 +68,20 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
             android:visibility="gone">
 
             <EditText
                 android:id="@+id/etInputText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="100dp"
+                android:minHeight="104dp"
                 android:minLines="3"
                 android:maxLines="6"
                 android:hint="Paste or type English message here..."
                 android:textColor="@color/text_primary"
                 android:textColorHint="#94A3B8"
-                android:textSize="14.5sp"
+                android:textSize="15sp"
                 android:lineSpacingExtra="3dp"
                 android:background="@drawable/bg_input_box"
                 android:padding="14dp"
@@ -93,14 +94,14 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginTop="8dp">
+                android:layout_marginTop="10dp">
 
                 <TextView
                     android:id="@+id/btnPasteClipboard"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="38dp"
                     android:text="📋 Paste (पेस्ट)"
-                    android:textSize="12sp"
+                    android:textSize="12.5sp"
                     android:textStyle="bold"
                     android:textColor="#0369A1"
                     android:background="@drawable/bg_vocab_box"
@@ -111,12 +112,12 @@
                 <TextView
                     android:id="@+id/btnClearInput"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="38dp"
                     android:text="✕ Clear"
-                    android:textSize="12sp"
+                    android:textSize="12.5sp"
                     android:textColor="#64748B"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
                     android:gravity="center"
                     android:layout_marginStart="4dp" />
 
@@ -128,14 +129,110 @@
                 <Button
                     android:id="@+id/btnTranslateAction"
                     android:layout_width="wrap_content"
-                    android:layout_height="36dp"
+                    android:layout_height="40dp"
                     android:text="Decode (अर्थ)"
-                    android:textSize="12sp"
+                    android:textSize="13sp"
                     android:textStyle="bold"
+                    android:textAllCaps="false"
                     android:textColor="#FFFFFF"
                     android:background="@drawable/bg_button"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp" />
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Unlimited Recording Studio Panel (Replaces short-timeout Speech Dialog) -->
+        <LinearLayout
+            android:id="@+id/layoutRecordingStudio"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_recording_panel"
+            android:padding="16dp"
+            android:layout_marginTop="12dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/tvRecordingIndicator"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="● RECORDING LIVE • NO TIME LIMIT"
+                    android:textColor="#DC2626"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.04" />
+
+                <TextView
+                    android:id="@+id/tvRecordingTimer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="00:00"
+                    android:textColor="#991B1B"
+                    android:textSize="22sp"
+                    android:textStyle="bold"
+                    android:fontFamily="monospace" />
+            </LinearLayout>
+
+            <!-- Live Mic Audio Level Bar -->
+            <ProgressBar
+                android:id="@+id/pbMicLevel"
+                style="@android:style/Widget.ProgressBar.Horizontal"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:max="100"
+                android:progress="12"
+                android:progressTint="#DC2626"
+                android:progressBackgroundTint="#FECDD3"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="10dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Speak freely in Hindi or Hinglish. You can pause to think—the mic will keep listening until you tap Stop.\n(आराम से बोलें — समय की कोई सीमा नहीं है)"
+                android:textColor="#7F1D1D"
+                android:textSize="13sp"
+                android:lineSpacingExtra="3dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="14dp">
+
+                <Button
+                    android:id="@+id/btnCancelRecording"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:text="✕ Cancel (रद्द)"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:textAllCaps="false"
+                    android:singleLine="true"
+                    android:textColor="#334155"
+                    android:background="@drawable/bg_button_muted"
+                    android:layout_marginEnd="8dp" />
+
+                <Button
+                    android:id="@+id/btnStopRecording"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1.35"
+                    android:text="■ Stop &amp; Convert"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold"
+                    android:textAllCaps="false"
+                    android:singleLine="true"
+                    android:textColor="#FFFFFF"
+                    android:background="@drawable/bg_button_whatsapp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -146,16 +243,17 @@
             android:layout_height="wrap_content"
             android:text="Processing..."
             android:textColor="@color/text_secondary"
-            android:textSize="12sp"
-            android:maxLines="2"
+            android:textSize="12.5sp"
+            android:maxLines="3"
             android:ellipsize="end"
-            android:layout_marginTop="6dp" />
+            android:layout_marginTop="8dp" />
 
-        <!-- Output Result Display & Vocabulary Card -->
+        <!-- Output Result Display (Editable so user can quickly tweak before sending) & Vocabulary Card -->
         <ScrollView
+            android:id="@+id/scrollOutputContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:scrollbars="vertical">
 
             <LinearLayout
@@ -163,54 +261,31 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <TextView
+                <EditText
                     android:id="@+id/tvOutputText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text=""
+                    android:hint=""
                     android:textColor="@color/text_primary"
                     android:textSize="16sp"
-                    android:lineSpacingExtra="4dp" />
-
-                <!-- Word Meanings / Vocabulary Helper Section -->
-                <LinearLayout
-                    android:id="@+id/layoutVocabulary"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:background="@drawable/bg_vocab_box"
-                    android:padding="10dp"
-                    android:layout_marginTop="12dp"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:id="@+id/tvVocabTitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="📖 Word Meanings (शब्दार्थ)"
-                        android:textColor="#0369A1"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvVocabContent"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textColor="#334155"
-                        android:textSize="13sp"
-                        android:lineSpacingExtra="2dp"
-                        android:layout_marginTop="4dp" />
-                </LinearLayout>
+                    android:lineSpacingExtra="4dp"
+                    android:background="@drawable/bg_output_card"
+                    android:padding="14dp"
+                    android:gravity="top|start"
+                    android:maxLines="8"
+                    android:scrollbars="vertical"
+                    android:inputType="textMultiLine|textCapSentences" />
 
             </LinearLayout>
         </ScrollView>
 
-        <!-- System Google Voice Fallback Button (visible when voice detection needs fallback or quick mic) -->
+        <!-- Record Voice Button (Shown in Assistant overview or to record another shift note) -->
         <Button
             android:id="@+id/btnLaunchSystemVoice"
             android:layout_width="match_parent"
-            android:layout_height="42dp"
-            android:text="🎙️ Tap to Speak (Google Voice)"
+            android:layout_height="44dp"
+            android:text="🎙️ Record Shift Note (No Time Limit)"
             android:textSize="13sp"
             android:textStyle="bold"
             android:textAllCaps="false"
@@ -224,46 +299,77 @@
 
         <!-- Action Buttons -->
         <LinearLayout
+            android:id="@+id/layoutBottomActions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginTop="14dp">
+            android:layout_marginTop="10dp">
 
             <Button
                 android:id="@+id/btnCopyClipboard"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
+                android:layout_height="44dp"
                 android:layout_weight="1"
                 android:text="@string/copy_to_clipboard"
-                android:textSize="12.5sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 android:textAllCaps="false"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:textColor="#FFFFFF"
                 android:background="@drawable/bg_button"
-                android:paddingStart="6dp"
-                android:paddingEnd="6dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:layout_marginEnd="8dp" />
 
             <Button
                 android:id="@+id/btnShareWhatsApp"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
+                android:layout_height="44dp"
                 android:layout_weight="1"
                 android:text="WhatsApp"
                 android:drawableStart="@drawable/ic_whatsapp"
                 android:drawablePadding="6dp"
-                android:textSize="12.5sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 android:textAllCaps="false"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:textColor="#FFFFFF"
                 android:background="@drawable/bg_button_whatsapp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp" />
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp" />
+        </LinearLayout>
+
+        <!-- Word Meanings / Vocabulary Helper Section (Below Copy & WhatsApp for easy cross-checking) -->
+        <LinearLayout
+            android:id="@+id/layoutVocabulary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_vocab_box"
+            android:padding="12dp"
+            android:layout_marginTop="12dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvVocabTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="📖 Word Meanings (शब्दार्थ — सही अर्थ जाँचें)"
+                android:textColor="#0369A1"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvVocabContent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#1E293B"
+                android:textSize="13.5sp"
+                android:lineSpacingExtra="3dp"
+                android:layout_marginTop="5dp" />
         </LinearLayout>
 
     </LinearLayout>

@@ -15,9 +15,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.provider.Settings
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -34,14 +31,17 @@ import androidx.core.app.NotificationCompat
 import com.millmitra.app.MillMitraApp
 import com.millmitra.app.R
 import com.millmitra.app.ui.MainActivity
-import com.millmitra.app.ui.VoiceInputActivity
+import com.millmitra.app.util.MillAudioRecorder
 import com.millmitra.app.util.TextSanitizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.Locale
+import kotlinx.coroutines.withContext
 
 /**
  * Foreground Service hosting the MillMitra floating draggable bubble
@@ -63,7 +63,8 @@ class MillMitraOverlayService : Service() {
     // Card UI references
     private var tvModeBadge: TextView? = null
     private var tvInputPreview: TextView? = null
-    private var tvOutputText: TextView? = null
+    private var scrollOutputContainer: View? = null
+    private var tvOutputText: EditText? = null
     private var progressBar: ProgressBar? = null
     private var btnCopyClipboard: Button? = null
     private var btnShareWhatsApp: Button? = null
@@ -76,9 +77,17 @@ class MillMitraOverlayService : Service() {
     private var btnClearInput: View? = null
     private var btnTranslateAction: Button? = null
 
-    // Native SpeechRecognizer
-    private var speechRecognizer: SpeechRecognizer? = null
-    private var isListening = false
+    // Unlimited Recording Studio UI references
+    private var layoutRecordingStudio: View? = null
+    private var tvRecordingTimer: TextView? = null
+    private var pbMicLevel: ProgressBar? = null
+    private var btnCancelRecording: Button? = null
+    private var btnStopRecording: Button? = null
+
+    // Direct MediaRecorder engine (eliminates 5-10s speech dialog timeout)
+    private val audioRecorder by lazy { MillAudioRecorder(applicationContext ?: this) }
+    private var recordingTickerJob: Job? = null
+    private var recordingStartTimeMs: Long = 0L
 
     private var isCardShowing = false
 
@@ -132,6 +141,12 @@ class MillMitraOverlayService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            ACTION_OPEN_DECODE -> {
+                openDecodeMode()
+            }
+            ACTION_START_DICTATE -> {
+                handleDictateAction()
+            }
             ACTION_PROCESS_VOICE_TEXT -> {
                 val spokenText = intent.getStringExtra(EXTRA_VOICE_TEXT)
                 if (!spokenText.isNullOrBlank()) {
@@ -180,10 +195,10 @@ class MillMitraOverlayService : Service() {
             val btnMic = bubbleView?.findViewById<ImageButton>(R.id.btnActionMic)
             val btnDismiss = bubbleView?.findViewById<ImageButton>(R.id.btnDismissOverlay)
 
-            // Unified Executive Platinum Palette for floating capsule dock
-            ivDragHandle?.setColorFilter(android.graphics.Color.parseColor("#F1F5F9"))
-            btnTranslate?.setColorFilter(android.graphics.Color.parseColor("#F8FAFC"))
-            btnMic?.setColorFilter(android.graphics.Color.parseColor("#F8FAFC"))
+            // Cohesive Executive Slate Palette for floating capsule dock
+            ivDragHandle?.setColorFilter(android.graphics.Color.parseColor("#94A3B8"))
+            btnTranslate?.setColorFilter(android.graphics.Color.parseColor("#60A5FA"))
+            btnMic?.setColorFilter(android.graphics.Color.parseColor("#34D399"))
             btnDismiss?.setColorFilter(android.graphics.Color.WHITE)
 
             // Reveal dismiss button on tap & hold (long press)
@@ -276,13 +291,14 @@ class MillMitraOverlayService : Service() {
 
             tvModeBadge = cardView?.findViewById(R.id.tvModeBadge)
             tvInputPreview = cardView?.findViewById(R.id.tvInputPreview)
+            scrollOutputContainer = cardView?.findViewById(R.id.scrollOutputContainer)
             tvOutputText = cardView?.findViewById(R.id.tvOutputText)
             progressBar = cardView?.findViewById(R.id.progressBar)
             btnCopyClipboard = cardView?.findViewById(R.id.btnCopyClipboard)
             btnShareWhatsApp = cardView?.findViewById(R.id.btnShareWhatsApp)
             btnLaunchSystemVoice = cardView?.findViewById(R.id.btnLaunchSystemVoice)
             btnLaunchSystemVoice?.setOnClickListener {
-                launchSystemVoiceInput()
+                handleDictateAction()
             }
             layoutVocabulary = cardView?.findViewById(R.id.layoutVocabulary)
             tvVocabContent = cardView?.findViewById(R.id.tvVocabContent)
@@ -291,6 +307,21 @@ class MillMitraOverlayService : Service() {
             btnPasteClipboard = cardView?.findViewById(R.id.btnPasteClipboard)
             btnClearInput = cardView?.findViewById(R.id.btnClearInput)
             btnTranslateAction = cardView?.findViewById(R.id.btnTranslateAction)
+
+            layoutRecordingStudio = cardView?.findViewById(R.id.layoutRecordingStudio)
+            tvRecordingTimer = cardView?.findViewById(R.id.tvRecordingTimer)
+            pbMicLevel = cardView?.findViewById(R.id.pbMicLevel)
+            btnCancelRecording = cardView?.findViewById(R.id.btnCancelRecording)
+            btnStopRecording = cardView?.findViewById(R.id.btnStopRecording)
+
+            btnCancelRecording?.setOnClickListener {
+                cancelActiveRecording()
+                hideCard()
+            }
+            btnStopRecording?.setOnClickListener {
+                stopAndConvertRecording()
+            }
+
             val btnClose = cardView?.findViewById<ImageButton>(R.id.btnCloseCard)
 
             btnClose?.setOnClickListener {
@@ -318,7 +349,8 @@ class MillMitraOverlayService : Service() {
 
             btnClearInput?.setOnClickListener {
                 etInputText?.setText("")
-                tvOutputText?.text = ""
+                tvOutputText?.setText("")
+                scrollOutputContainer?.visibility = View.GONE
                 layoutVocabulary?.visibility = View.GONE
                 tvVocabContent?.text = ""
                 btnCopyClipboard?.visibility = View.GONE
@@ -406,7 +438,7 @@ class MillMitraOverlayService : Service() {
         showCard(
             modeTitle = "Decode: English ➔ Hindi",
             inputPreview = "",
-            initialOutput = "Paste or type a mill message above, then tap 'Decode (अर्थ)'.",
+            initialOutput = "",
             showProgress = false,
             isDecodeMode = true
         )
@@ -430,7 +462,8 @@ class MillMitraOverlayService : Service() {
 
         hideKeyboard()
         progressBar?.visibility = View.VISIBLE
-        tvOutputText?.text = "Decoding message with mill terms preserved..."
+        scrollOutputContainer?.visibility = View.VISIBLE
+        tvOutputText?.setText("Decoding message with mill terms preserved...")
         layoutVocabulary?.visibility = View.GONE
         tvVocabContent?.text = ""
 
@@ -439,7 +472,8 @@ class MillMitraOverlayService : Service() {
             progressBar?.visibility = View.GONE
             result.onSuccess { translatedText ->
                 val parsed = TextSanitizer.splitReportAndVocab(translatedText)
-                tvOutputText?.text = parsed.reportText
+                scrollOutputContainer?.visibility = View.VISIBLE
+                tvOutputText?.setText(parsed.reportText)
                 btnCopyClipboard?.text = getString(R.string.copy_to_clipboard)
                 btnCopyClipboard?.visibility = View.VISIBLE
                 btnShareWhatsApp?.visibility = View.VISIBLE
@@ -453,15 +487,22 @@ class MillMitraOverlayService : Service() {
                 btnCopyClipboard?.visibility = View.GONE
                 btnShareWhatsApp?.visibility = View.GONE
                 layoutVocabulary?.visibility = View.GONE
-                tvOutputText?.text = "Error: ${error.localizedMessage ?: "Failed to decode message."}"
+                scrollOutputContainer?.visibility = View.VISIBLE
+                tvOutputText?.setText("Error: ${error.localizedMessage ?: "Failed to decode message."}")
             }
         }
     }
 
     /**
-     * Action 2: Triggers Google Voice Dialog to capture Hinglish notes and convert to Shift Report.
+     * Action 2: Unlimited in-overlay audio recording sent directly to multimodal Gemini models.
+     * Eliminates Android SpeechRecognizer 5-10s cutoffs and stays right over the current app.
      */
     private fun handleDictateAction() {
+        if (audioRecorder.isRecording) {
+            stopAndConvertRecording()
+            return
+        }
+
         val apiKey = app.getApiKey()
         if (apiKey.isBlank() || apiKey == "YOUR_GEMINI_API_KEY_HERE") {
             showCard(
@@ -478,107 +519,100 @@ class MillMitraOverlayService : Service() {
             showCard(
                 modeTitle = "Microphone Permission Required",
                 inputPreview = "Permission required for voice notes",
-                initialOutput = "Please open the MillMitra app and tap 'Grant Mic' to allow voice shift notes.",
+                initialOutput = "Please open the MillMitra app and tap 'Enable' for Microphone Access.",
                 showProgress = false
             )
             return
         }
 
-        // Direct launch of isolated Google Voice dialog for 100% reliable dictation without opening MainActivity
-        launchSystemVoiceInput()
+        startUnlimitedRecording()
     }
 
-    /**
-     * Initializes SpeechRecognizer on-demand with applicationContext to avoid Service context crashes.
-     */
-    private fun ensureSpeechRecognizer(): Boolean {
-        if (speechRecognizer != null) return true
-        return try {
-            val targetContext = applicationContext ?: this
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(targetContext).apply {
-                setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {
-                        tvInputPreview?.text = "Listening to voice input..."
-                    }
-
-                    override fun onBeginningOfSpeech() {
-                        tvInputPreview?.text = "Capturing shift notes..."
-                    }
-
-                    override fun onRmsChanged(rmsdB: Float) {}
-
-                    override fun onBufferReceived(buffer: ByteArray?) {}
-
-                    override fun onEndOfSpeech() {
-                        isListening = false
-                        tvInputPreview?.text = "Audio recorded. Processing with Gemini..."
-                    }
-
-                    override fun onError(error: Int) {
-                        isListening = false
-                        progressBar?.visibility = View.GONE
-                        val errorMsg = when (error) {
-                            SpeechRecognizer.ERROR_AUDIO -> "Audio recording issue. Tap 'Google Voice' below."
-                            SpeechRecognizer.ERROR_NO_MATCH -> "No speech heard. Speak closer to phone or tap 'Google Voice' below."
-                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Speech timeout. Tap 'Google Voice' below to speak."
-                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission missing in phone settings."
-                            else -> "Voice recognition notice ($error). Tap 'Google Voice' below."
-                        }
-                        tvOutputText?.text = errorMsg
-                        btnLaunchSystemVoice?.visibility = View.VISIBLE
-                        btnCopyClipboard?.visibility = View.GONE
-                        btnShareWhatsApp?.visibility = View.GONE
-                    }
-
-                    override fun onResults(results: Bundle?) {
-                        isListening = false
-                        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        val spokenText = matches?.firstOrNull()?.trim()
-
-                        if (!spokenText.isNullOrBlank()) {
-                            processRecognizedVoiceText(spokenText)
-                        } else {
-                            progressBar?.visibility = View.GONE
-                            tvOutputText?.text = "Could not detect clear words. Please tap 'Google Voice' below or try speaking closer."
-                            btnLaunchSystemVoice?.visibility = View.VISIBLE
-                        }
-                    }
-
-                    override fun onPartialResults(partialResults: Bundle?) {
-                        val partialMatches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        val partial = partialMatches?.firstOrNull()
-                        if (!partial.isNullOrBlank()) {
-                            tvInputPreview?.text = "Heard: \"$partial\""
-                        }
-                    }
-
-                    override fun onEvent(eventType: Int, params: Bundle?) {}
-                })
-            }
-            true
-        } catch (e: Exception) {
-            android.util.Log.e("MillMitra", "Failed to initialize SpeechRecognizer", e)
+    private fun startUnlimitedRecording() {
+        val startResult = audioRecorder.startRecording()
+        if (startResult.isFailure) {
+            val err = startResult.exceptionOrNull()?.localizedMessage ?: "Mic busy"
             showCard(
-                modeTitle = "Voice Notice",
-                inputPreview = "Voice recognition notice",
-                initialOutput = "Direct background voice recognition is restricted on this phone (${e.localizedMessage}). Tap 'Google Voice' below to dictate your shift notes!",
+                modeTitle = "Microphone Notice",
+                inputPreview = "Could not start recording",
+                initialOutput = "Microphone could not be opened ($err). Close any other recording/call app and try again.",
                 showProgress = false
             )
+            btnLaunchSystemVoice?.text = "🎙️ Try Recording Again"
             btnLaunchSystemVoice?.visibility = View.VISIBLE
-            false
+            return
+        }
+
+        recordingStartTimeMs = System.currentTimeMillis()
+        updateDockRecordingVisual(true)
+
+        (bubbleView as? com.millmitra.app.ui.view.DraggableBubbleLayout)?.setRecordingActive(true)
+        tvModeBadge?.text = "Dictate: Unlimited Voice Note"
+        tvInputPreview?.visibility = View.GONE
+        layoutDecodeInput?.visibility = View.GONE
+        scrollOutputContainer?.visibility = View.GONE
+        layoutVocabulary?.visibility = View.GONE
+        progressBar?.visibility = View.GONE
+        btnCopyClipboard?.visibility = View.GONE
+        btnShareWhatsApp?.visibility = View.GONE
+        btnLaunchSystemVoice?.visibility = View.GONE
+        layoutRecordingStudio?.visibility = View.VISIBLE
+        tvRecordingTimer?.text = "00:00"
+        pbMicLevel?.progress = 10
+
+        cardParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        cardParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+        showCardIfNotShowing()
+
+        recordingTickerJob?.cancel()
+        recordingTickerJob = serviceScope.launch {
+            while (isActive && audioRecorder.isRecording) {
+                val elapsedSec = ((System.currentTimeMillis() - recordingStartTimeMs) / 1000L).toInt()
+                val mins = elapsedSec / 60
+                val secs = elapsedSec % 60
+                tvRecordingTimer?.text = String.format(java.util.Locale.US, "%02d:%02d", mins, secs)
+                pbMicLevel?.progress = audioRecorder.getNormalizedAmplitude()
+                delay(100L)
+            }
         }
     }
 
-    /**
-     * Common processing pipeline for voice text received either from internal SpeechRecognizer
-     * or from the system Google Voice Dialog (VoiceInputActivity).
-     */
-    private fun processRecognizedVoiceText(spokenText: String) {
-        (bubbleView as? com.millmitra.app.ui.view.DraggableBubbleLayout)?.cancelDim()
-        tvModeBadge?.text = "Shift Report Generated"
+    private fun cancelActiveRecording() {
+        recordingTickerJob?.cancel()
+        recordingTickerJob = null
+        audioRecorder.cancelRecording()
+        updateDockRecordingVisual(false)
+        (bubbleView as? com.millmitra.app.ui.view.DraggableBubbleLayout)?.setRecordingActive(false)
+        layoutRecordingStudio?.visibility = View.GONE
+    }
+
+    private fun stopAndConvertRecording() {
+        recordingTickerJob?.cancel()
+        recordingTickerJob = null
+        updateDockRecordingVisual(false)
+        (bubbleView as? com.millmitra.app.ui.view.DraggableBubbleLayout)?.setRecordingActive(false)
+
+        val audioFile = audioRecorder.stopRecording()
+        layoutRecordingStudio?.visibility = View.GONE
+
+        if (audioFile == null) {
+            showCard(
+                modeTitle = "Recording Too Short",
+                inputPreview = "No audio captured",
+                initialOutput = "Tap the button below and speak your shift note, then tap 'Stop & Convert' when finished.",
+                showProgress = false
+            )
+            btnLaunchSystemVoice?.text = "🎙️ Record Shift Note (No Time Limit)"
+            btnLaunchSystemVoice?.visibility = View.VISIBLE
+            return
+        }
+
+        tvModeBadge?.text = "Converting Shift Report..."
         tvInputPreview?.visibility = View.VISIBLE
-        tvInputPreview?.text = "Voice note: \"$spokenText\""
-        tvOutputText?.text = "Generating clean, simple English shift report..."
+        tvInputPreview?.text = "Processing your recorded voice note with Gemini..."
+        scrollOutputContainer?.visibility = View.VISIBLE
+        tvOutputText?.setText("Understanding your Hindi/Hinglish note and formatting clean English...")
         progressBar?.visibility = View.VISIBLE
         btnCopyClipboard?.visibility = View.GONE
         btnShareWhatsApp?.visibility = View.GONE
@@ -588,16 +622,106 @@ class MillMitraOverlayService : Service() {
         showCardIfNotShowing()
 
         serviceScope.launch {
+            val base64Audio = try {
+                withContext(Dispatchers.IO) {
+                    MillAudioRecorder.encodeFileToBase64AndDelete(audioFile)
+                }
+            } catch (e: Exception) {
+                progressBar?.visibility = View.GONE
+                tvOutputText?.setText("Could not read audio recording: ${e.localizedMessage}")
+                btnLaunchSystemVoice?.text = "🎙️ Record Again"
+                btnLaunchSystemVoice?.visibility = View.VISIBLE
+                return@launch
+            }
+
+            val apiKey = app.getApiKey()
+            val reportResult = repository.convertAudioToReport(base64Audio, "audio/mp4", apiKey)
+            progressBar?.visibility = View.GONE
+
+            reportResult.onSuccess { rawReport ->
+                val parsed = TextSanitizer.splitReportAndVocab(rawReport)
+                tvModeBadge?.text = "Shift Report Ready"
+                tvInputPreview?.visibility = View.VISIBLE
+                tvInputPreview?.text = if (!parsed.heardText.isNullOrBlank()) {
+                    "Heard: \"${parsed.heardText}\""
+                } else {
+                    "Generated from voice shift recording"
+                }
+                scrollOutputContainer?.visibility = View.VISIBLE
+                tvOutputText?.setText(parsed.reportText)
+                btnCopyClipboard?.text = getString(R.string.copy_to_clipboard)
+                btnCopyClipboard?.visibility = View.VISIBLE
+                btnShareWhatsApp?.visibility = View.VISIBLE
+                btnLaunchSystemVoice?.text = "🎙️ Record Another Note"
+                btnLaunchSystemVoice?.visibility = View.VISIBLE
+
+                if (!parsed.vocabText.isNullOrBlank()) {
+                    tvVocabContent?.text = parsed.vocabText
+                    layoutVocabulary?.visibility = View.VISIBLE
+                } else {
+                    layoutVocabulary?.visibility = View.GONE
+                }
+
+                // Allow quick manual edits in the output card if needed
+                cardParams.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                cardParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                showCardIfNotShowing()
+            }.onFailure { error ->
+                tvModeBadge?.text = "Conversion Failed"
+                btnCopyClipboard?.visibility = View.GONE
+                btnShareWhatsApp?.visibility = View.GONE
+                layoutVocabulary?.visibility = View.GONE
+                scrollOutputContainer?.visibility = View.VISIBLE
+                tvOutputText?.setText("Error: ${error.localizedMessage ?: "Failed to convert voice note."}")
+                btnLaunchSystemVoice?.text = "🎙️ Try Recording Again"
+                btnLaunchSystemVoice?.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    private fun updateDockRecordingVisual(recording: Boolean) {
+        val btnMic = bubbleView?.findViewById<ImageButton>(R.id.btnActionMic) ?: return
+        if (recording) {
+            btnMic.setBackgroundResource(R.drawable.bg_dock_btn_recording)
+            btnMic.setColorFilter(android.graphics.Color.WHITE)
+        } else {
+            btnMic.setBackgroundResource(R.drawable.bg_dock_tile_emerald)
+            btnMic.setColorFilter(android.graphics.Color.parseColor("#34D399"))
+        }
+    }
+
+    /**
+     * Common processing pipeline for text-based voice notes if invoked via intent.
+     */
+    private fun processRecognizedVoiceText(spokenText: String) {
+        (bubbleView as? com.millmitra.app.ui.view.DraggableBubbleLayout)?.cancelDim()
+        tvModeBadge?.text = "Shift Report Ready"
+        tvInputPreview?.visibility = View.VISIBLE
+        tvInputPreview?.text = "Voice note: \"$spokenText\""
+        scrollOutputContainer?.visibility = View.VISIBLE
+        tvOutputText?.setText("Generating clean, simple English shift report...")
+        progressBar?.visibility = View.VISIBLE
+        btnCopyClipboard?.visibility = View.GONE
+        btnShareWhatsApp?.visibility = View.GONE
+        btnLaunchSystemVoice?.visibility = View.GONE
+        layoutVocabulary?.visibility = View.GONE
+        layoutDecodeInput?.visibility = View.GONE
+        layoutRecordingStudio?.visibility = View.GONE
+        showCardIfNotShowing()
+
+        serviceScope.launch {
             val apiKey = app.getApiKey()
             val reportResult = repository.convertSpeechToReport(spokenText, apiKey)
             progressBar?.visibility = View.GONE
             reportResult.onSuccess { report ->
                 val parsed = TextSanitizer.splitReportAndVocab(report)
-                tvOutputText?.text = parsed.reportText
+                scrollOutputContainer?.visibility = View.VISIBLE
+                tvOutputText?.setText(parsed.reportText)
                 btnCopyClipboard?.text = getString(R.string.copy_to_clipboard)
                 btnCopyClipboard?.visibility = View.VISIBLE
                 btnShareWhatsApp?.visibility = View.VISIBLE
-                btnLaunchSystemVoice?.text = "🎙️ Speak Again (फिर से बोलें)"
+                btnLaunchSystemVoice?.text = "🎙️ Record Another Note"
                 btnLaunchSystemVoice?.visibility = View.VISIBLE
                 if (!parsed.vocabText.isNullOrBlank()) {
                     tvVocabContent?.text = parsed.vocabText
@@ -609,37 +733,11 @@ class MillMitraOverlayService : Service() {
                 btnCopyClipboard?.visibility = View.GONE
                 btnShareWhatsApp?.visibility = View.GONE
                 layoutVocabulary?.visibility = View.GONE
-                tvOutputText?.text = "Error: ${error.localizedMessage ?: "Failed to generate report."}"
-                btnLaunchSystemVoice?.text = "🎙️ Try Speaking Again"
+                scrollOutputContainer?.visibility = View.VISIBLE
+                tvOutputText?.setText("Error: ${error.localizedMessage ?: "Failed to generate report."}")
+                btnLaunchSystemVoice?.text = "🎙️ Record Shift Note"
                 btnLaunchSystemVoice?.visibility = View.VISIBLE
             }
-        }
-    }
-
-    /**
-     * Launches the transparent VoiceInputActivity which invokes the official Google Voice Dialog.
-     * Runs in an isolated task so MainActivity is NEVER brought to the foreground.
-     */
-    private fun launchSystemVoiceInput() {
-        if (isListening) {
-            try {
-                speechRecognizer?.stopListening()
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-            isListening = false
-        }
-        val intent = Intent(this, VoiceInputActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
-                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or
-                    Intent.FLAG_ACTIVITY_NO_ANIMATION
-        }
-        try {
-            startActivity(intent)
-        } catch (e: Exception) {
-            android.util.Log.e("MillMitra", "Failed to launch VoiceInputActivity", e)
-            Toast.makeText(this, "Could not open voice input: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -674,9 +772,11 @@ class MillMitraOverlayService : Service() {
         isDecodeMode: Boolean = false
     ) {
         (bubbleView as? com.millmitra.app.ui.view.DraggableBubbleLayout)?.cancelDim()
+        layoutRecordingStudio?.visibility = View.GONE
         tvModeBadge?.text = modeTitle
         tvInputPreview?.text = inputPreview
-        tvOutputText?.text = initialOutput
+        tvOutputText?.setText(initialOutput)
+        scrollOutputContainer?.visibility = if (initialOutput.isBlank()) View.GONE else View.VISIBLE
         layoutVocabulary?.visibility = View.GONE
         tvVocabContent?.text = ""
         progressBar?.visibility = if (showProgress) View.VISIBLE else View.GONE
@@ -692,44 +792,27 @@ class MillMitraOverlayService : Service() {
             cardParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         } else {
             layoutDecodeInput?.visibility = View.GONE
-            tvInputPreview?.visibility = View.VISIBLE
-            val hasResult = modeTitle == "Shift Report Generated" || modeTitle.contains("Decode", ignoreCase = true)
+            tvInputPreview?.visibility = if (inputPreview.isBlank()) View.GONE else View.VISIBLE
+            val hasResult = modeTitle.contains("Ready", ignoreCase = true) ||
+                    modeTitle.contains("Generated", ignoreCase = true) ||
+                    modeTitle.contains("Decode", ignoreCase = true)
             btnCopyClipboard?.text = getString(R.string.copy_to_clipboard)
             btnCopyClipboard?.visibility = if (hasResult) View.VISIBLE else View.GONE
             btnShareWhatsApp?.visibility = if (hasResult) View.VISIBLE else View.GONE
             btnLaunchSystemVoice?.visibility = if (!hasResult && modeTitle == "MillMitra Assistant") View.VISIBLE else View.GONE
             if (btnLaunchSystemVoice?.visibility == View.VISIBLE) {
-                btnLaunchSystemVoice?.text = "🎙️ Tap to Speak (Voice Note)"
+                btnLaunchSystemVoice?.text = "🎙️ Record Shift Note (No Time Limit)"
             }
             cardParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             cardParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
         }
 
-        cardView?.let { view ->
-            view.visibility = View.VISIBLE
-            if (!isCardShowing || view.parent == null) {
-                try {
-                    if (view.parent != null) {
-                        windowManager.removeView(view)
-                    }
-                    windowManager.addView(view, cardParams)
-                    isCardShowing = true
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            } else {
-                try {
-                    windowManager.updateViewLayout(view, cardParams)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-        }
+        showCardIfNotShowing()
     }
 
     private fun hideCard() {
-        (bubbleView as? com.millmitra.app.ui.view.DraggableBubbleLayout)?.scheduleDim(2500L)
+        cancelActiveRecording()
         hideKeyboard()
         cardView?.let { view ->
             if (isCardShowing && view.parent != null) {
@@ -742,21 +825,13 @@ class MillMitraOverlayService : Service() {
             view.visibility = View.GONE
         }
         isCardShowing = false
-
-        if (isListening) {
-            try {
-                speechRecognizer?.stopListening()
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-            isListening = false
-        }
     }
 
     private fun hideKeyboard() {
         try {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
             etInputText?.let { imm?.hideSoftInputFromWindow(it.windowToken, 0) }
+            tvOutputText?.let { imm?.hideSoftInputFromWindow(it.windowToken, 0) }
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -769,7 +844,7 @@ class MillMitraOverlayService : Service() {
             showCard(
                 modeTitle = "MillMitra Assistant",
                 inputPreview = "Ready for mill actions",
-                initialOutput = "• Tap Translate to decode English messages to Hindi.\n• Tap Mic to record Hinglish shift notes and generate report.",
+                initialOutput = "• Tap Translate to decode English messages into Hindi.\n• Tap Mic to record unlimited Hinglish shift notes (no 5-10s cutoff).",
                 showProgress = false,
                 isDecodeMode = false
             )
@@ -853,13 +928,9 @@ class MillMitraOverlayService : Service() {
         super.onDestroy()
         isRunning = false
         isCardShowing = false
+        recordingTickerJob?.cancel()
+        audioRecorder.cancelRecording()
         serviceScope.cancel()
-
-        try {
-            speechRecognizer?.destroy()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
 
         bubbleView?.let {
             try {
@@ -886,6 +957,8 @@ class MillMitraOverlayService : Service() {
         const val CHANNEL_ID = "millmitra_overlay_channel"
         const val NOTIFICATION_ID = 2026
         const val ACTION_STOP_SERVICE = "com.millmitra.app.ACTION_STOP_SERVICE"
+        const val ACTION_OPEN_DECODE = "com.millmitra.app.ACTION_OPEN_DECODE"
+        const val ACTION_START_DICTATE = "com.millmitra.app.ACTION_START_DICTATE"
         const val ACTION_PROCESS_VOICE_TEXT = "com.millmitra.app.ACTION_PROCESS_VOICE_TEXT"
         const val EXTRA_VOICE_TEXT = "extra_voice_text"
 
