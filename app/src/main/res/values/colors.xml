@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- MillMitra Precision Industrial Palette -->
-    <color name="primary">#0F172A</color>
-    <color name="primary_dark">#020617</color>
+    <!-- MillMitra Executive Sapphire & Emerald Palette -->
+    <color name="primary">#0F2942</color>
+    <color name="primary_dark">#0B1F33</color>
     <color name="primary_brand">#2563EB</color>
     <color name="primary_brand_dark">#1D4ED8</color>
     <color name="primary_brand_light">#DBEAFE</color>
@@ -15,7 +15,7 @@
     <color name="accent_amber">#D97706</color>
     <color name="accent_amber_light">#FEF3C7</color>
 
-    <color name="paper_bg">#F1F5F9</color>
+    <color name="paper_bg">#F8FAFC</color>
     <color name="card_surface">#FFFFFF</color>
     <color name="card_stroke">#E2E8F0</color>
 

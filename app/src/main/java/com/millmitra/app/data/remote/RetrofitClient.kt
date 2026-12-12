@@ -195,7 +195,37 @@ Convert the entire voice note into clear, simple, direct professional English su
     }
 
     /**
-     * Builds a multimodal GeminiRequest for direct Audio Recording -> Shift Report conversion.
+     * Builds a dedicated Speech-to-Text request for gemini-3.5-transcribe (~2s latency).
+     * Note: gemini-3.5-transcribe does not use systemInstruction.
+     */
+    fun createTranscribeAudioRequest(base64Audio: String, mimeType: String = "audio/mp4"): GeminiRequest {
+        return GeminiRequest(
+            contents = listOf(
+                GeminiContent(
+                    parts = listOf(
+                        GeminiPart(
+                            inlineData = GeminiInlineData(
+                                mimeType = mimeType,
+                                data = base64Audio
+                            )
+                        ),
+                        GeminiPart(
+                            text = "Transcribe the spoken Hindi, Hinglish, or English words accurately. Keep paper mill terms (machine, wire, felt, couch roll, pulper, boiler, downtime, bearing, GSM). Output ONLY the spoken transcript, nothing else."
+                        )
+                    )
+                )
+            ),
+            systemInstruction = null,
+            generationConfig = GeminiGenerationConfig(
+                temperature = 0.0f,
+                maxOutputTokens = 400,
+                thinkingConfig = null
+            )
+        )
+    }
+
+    /**
+     * Builds a multimodal GeminiRequest for direct Audio Recording -> Shift Report conversion (fallback).
      */
     fun createAudioReportRequest(base64Audio: String, mimeType: String = "audio/mp4"): GeminiRequest {
         return GeminiRequest(

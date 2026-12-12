@@ -635,7 +635,16 @@ class MillMitraOverlayService : Service() {
             }
 
             val apiKey = app.getApiKey()
-            val reportResult = repository.convertAudioToReport(base64Audio, "audio/mp4", apiKey)
+            val reportResult = repository.convertAudioToReport(
+                base64Audio = base64Audio,
+                mimeType = "audio/mp4",
+                apiKey = apiKey,
+                onTranscriptReady = { transcript ->
+                    tvInputPreview?.visibility = View.VISIBLE
+                    tvInputPreview?.text = "Heard: \"$transcript\""
+                    tvOutputText?.setText("Formatting crisp English shift report...")
+                }
+            )
             progressBar?.visibility = View.GONE
 
             reportResult.onSuccess { rawReport ->
