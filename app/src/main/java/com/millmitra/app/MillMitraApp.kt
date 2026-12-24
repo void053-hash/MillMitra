@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import androidx.appcompat.app.AppCompatDelegate
 import com.millmitra.app.data.local.MillMitraDatabase
 import com.millmitra.app.data.repository.MillRepository
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +27,7 @@ class MillMitraApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
         instance = this
 
         // Install Global Crash Logger to diagnose any background or foreground crashes

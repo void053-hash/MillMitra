@@ -68,7 +68,7 @@
                 android:layout_marginTop="10dp"
                 android:layout_marginBottom="4dp" />
 
-            <!-- Shared Paste/Type Input Box (Used by Decode Mode & Check Report Mode) -->
+            <!-- Shared Paste/Type Input Box (Action bar placed ABOVE box so keyboard NEVER covers Paste or Check!) -->
             <LinearLayout
                 android:id="@+id/layoutDecodeInput"
                 android:layout_width="match_parent"
@@ -77,48 +77,30 @@
                 android:layout_marginTop="10dp"
                 android:visibility="gone">
 
-                <EditText
-                    android:id="@+id/etInputText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="110dp"
-                    android:minLines="3"
-                    android:maxLines="7"
-                    android:hint="Paste or type English message here..."
-                    android:textColor="@color/text_primary"
-                    android:textColorHint="#94A3B8"
-                    android:textSize="14.5sp"
-                    android:lineSpacingExtra="3dp"
-                    android:background="@drawable/bg_input_box"
-                    android:padding="14dp"
-                    android:gravity="top|start"
-                    android:scrollbars="vertical"
-                    android:inputType="textMultiLine|textCapSentences" />
-
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:layout_marginTop="10dp">
+                    android:layout_marginBottom="10dp">
 
                     <TextView
                         android:id="@+id/btnPasteClipboard"
                         android:layout_width="wrap_content"
-                        android:layout_height="38dp"
+                        android:layout_height="40dp"
                         android:text="📋 Paste (पेस्ट)"
-                        android:textSize="12.5sp"
+                        android:textSize="13sp"
                         android:textStyle="bold"
                         android:textColor="#0369A1"
                         android:background="@drawable/bg_vocab_box"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
+                        android:paddingStart="13dp"
+                        android:paddingEnd="13dp"
                         android:gravity="center" />
 
                     <TextView
                         android:id="@+id/btnClearInput"
                         android:layout_width="wrap_content"
-                        android:layout_height="38dp"
+                        android:layout_height="40dp"
                         android:text="✕ Clear"
                         android:textSize="12.5sp"
                         android:textColor="#64748B"
@@ -145,6 +127,24 @@
                         android:paddingStart="16dp"
                         android:paddingEnd="16dp" />
                 </LinearLayout>
+
+                <EditText
+                    android:id="@+id/etInputText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="104dp"
+                    android:minLines="3"
+                    android:maxLines="6"
+                    android:hint="Tap Paste above or type message here..."
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="#94A3B8"
+                    android:textSize="14.5sp"
+                    android:lineSpacingExtra="3dp"
+                    android:background="@drawable/bg_input_box"
+                    android:padding="14dp"
+                    android:gravity="top|start"
+                    android:scrollbars="vertical"
+                    android:inputType="textMultiLine|textCapSentences" />
             </LinearLayout>
 
             <!-- Unlimited Recording Studio Panel -->

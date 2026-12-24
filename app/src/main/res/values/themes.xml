@@ -1,15 +1,50 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.MillMitra" parent="Theme.Material3.DayNight.NoActionBar">
+    <!-- Forced cohesive Light Executive theme so Dark Mode never turns dialogs charcoal/square -->
+    <style name="Theme.MillMitra" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryDark">@color/primary_dark</item>
         <item name="colorAccent">@color/accent_amber</item>
+        <item name="colorSurface">@color/card_surface</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="android:windowBackground">@color/paper_bg</item>
         <item name="android:statusBarColor">@color/primary_dark</item>
         <item name="android:navigationBarColor">@color/card_surface</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="23">false</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.MillMitra.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.MillMitra.Dialog</item>
     </style>
 
-    <!-- Transparent Activity Theme for Seamless Google Voice Dialog -->
-    <style name="Theme.MillMitra.Transparent" parent="Theme.Material3.DayNight.NoActionBar">
+    <!-- Rounded White Material Dialog (Replaces ugly dark square system AlertDialogs) -->
+    <style name="ThemeOverlay.MillMitra.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#0F2942</item>
+        <item name="colorOnSurfaceVariant">#475569</item>
+        <item name="colorPrimary">#0F2942</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.MillMitra.Dialog</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/TextAppearance.MillMitra.DialogTitle</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/TextAppearance.MillMitra.DialogBody</item>
+    </style>
+
+    <style name="ShapeAppearance.MillMitra.Dialog" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
+    </style>
+
+    <style name="TextAppearance.MillMitra.DialogTitle" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textColor">#0F2942</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.MillMitra.DialogBody" parent="MaterialAlertDialog.Material3.Body.Text">
+        <item name="android:textColor">#475569</item>
+        <item name="android:textSize">14.5sp</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+    </style>
+
+    <!-- Transparent Activity Theme -->
+    <style name="Theme.MillMitra.Transparent" parent="Theme.Material3.Light.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@null</item>

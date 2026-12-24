@@ -785,6 +785,8 @@ class MillMitraOverlayService : Service() {
         tvRecordingTimer?.text = "00:00"
         pbMicLevel?.progress = 10
 
+        cardParams.gravity = Gravity.CENTER
+        cardParams.y = 0
         cardParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         cardParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
@@ -896,10 +898,13 @@ class MillMitraOverlayService : Service() {
                     layoutVocabulary?.visibility = View.GONE
                 }
 
-                // Allow quick manual edits in the output card if needed
+                // Allow quick manual edits in the output card without deprecated ADJUST_RESIZE
+                cardParams.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                cardParams.y = (56 * resources.displayMetrics.density).toInt()
                 cardParams.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                cardParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                cardParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
+                        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
                 showCardIfNotShowing()
             }.onFailure { error ->
                 tvModeBadge?.text = "Conversion Failed"
@@ -1035,9 +1040,13 @@ class MillMitraOverlayService : Service() {
             btnCopyClipboard?.visibility = View.GONE
             btnShareWhatsApp?.visibility = View.GONE
             btnLaunchSystemVoice?.visibility = View.GONE
+            // Anchor near top so keyboard NEVER covers Paste, Clear, Check or Decode buttons on Android 12–16!
+            cardParams.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            cardParams.y = (56 * resources.displayMetrics.density).toInt()
             cardParams.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-            cardParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            cardParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
+                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
         } else {
             layoutDecodeInput?.visibility = View.GONE
             tvInputPreview?.visibility = if (inputPreview.isBlank()) View.GONE else View.VISIBLE
@@ -1051,6 +1060,8 @@ class MillMitraOverlayService : Service() {
             if (btnLaunchSystemVoice?.visibility == View.VISIBLE) {
                 btnLaunchSystemVoice?.text = "🎙️ Record Shift Note (No Time Limit)"
             }
+            cardParams.gravity = Gravity.CENTER
+            cardParams.y = 0
             cardParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             cardParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
@@ -1129,11 +1140,16 @@ class MillMitraOverlayService : Service() {
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
+                val hasMicPermission = androidx.core.content.ContextCompat.checkSelfPermission(
+                    this,
+                    android.Manifest.permission.RECORD_AUDIO
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                val fgsType = if (hasMicPermission) {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                )
+                } else {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                }
+                startForeground(NOTIFICATION_ID, notification, fgsType)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }

@@ -13,8 +13,8 @@ import android.provider.Settings
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
@@ -90,7 +90,7 @@ class MainActivity : AppCompatActivity() {
         val lastCrash = app.getLastCrash()
         if (!lastCrash.isNullOrBlank()) {
             app.clearLastCrash()
-            AlertDialog.Builder(this)
+            MaterialAlertDialogBuilder(this)
                 .setTitle("MillMitra Diagnostic Notice")
                 .setMessage("Previous error details:\n\n${lastCrash.take(600)}")
                 .setPositiveButton("OK", null)
@@ -119,14 +119,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnClearHistory.setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("Clear History")
-                .setMessage("Are you sure you want to delete all 7-day logs?")
-                .setPositiveButton("Clear") { _, _ ->
+            val dialog = MaterialAlertDialogBuilder(this)
+                .setTitle("Clear History?")
+                .setMessage("Are you sure you want to delete all 7-day shift & translation logs?")
+                .setPositiveButton("Clear All") { _, _ ->
                     viewModel.clearAllHistory()
                 }
                 .setNegativeButton("Cancel", null)
-                .show()
+                .create()
+            dialog.show()
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                ?.setTextColor(ContextCompat.getColor(this, R.color.error_red))
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)
+                ?.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
         }
     }
 
