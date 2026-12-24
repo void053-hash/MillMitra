@@ -329,6 +329,9 @@ class MillMitraOverlayService : Service() {
             btnClearInput = cardView?.findViewById(R.id.btnClearInput)
             btnTranslateAction = cardView?.findViewById(R.id.btnTranslateAction)
 
+            // Explicitly tint the corner Copy icon in royal indigo so it never renders white-on-white in Service overlays
+            btnCornerCopy?.setColorFilter(android.graphics.Color.parseColor("#4F46E5"))
+
             val copyOutputAction = {
                 val textToCopy = tvOutputText?.text?.toString()
                 if (!textToCopy.isNullOrBlank()) {
@@ -336,6 +339,16 @@ class MillMitraOverlayService : Service() {
                     val clip = ClipData.newPlainText("MillMitra", sanitized)
                     clipboardManager.setPrimaryClip(clip)
                     Toast.makeText(this, getString(R.string.copied), Toast.LENGTH_SHORT).show()
+
+                    // Delightful 1.2s emerald confirmation flash on the corner copy icon
+                    btnCornerCopy?.let { btn ->
+                        btn.setImageResource(R.drawable.ic_check_shield)
+                        btn.setColorFilter(android.graphics.Color.parseColor("#059669"))
+                        btn.postDelayed({
+                            btn.setImageResource(R.drawable.ic_copy)
+                            btn.setColorFilter(android.graphics.Color.parseColor("#4F46E5"))
+                        }, 1200L)
+                    }
                 }
             }
             btnCornerCopy?.setOnClickListener { copyOutputAction() }
@@ -459,6 +472,9 @@ class MillMitraOverlayService : Service() {
             return
         }
 
+        if (currentInputBoxMode != InputBoxMode.DECODE) {
+            etInputText?.setText("")
+        }
         // Auto pre-fill if clipboard currently has English text and input is empty
         try {
             val clip = clipboardManager.primaryClip
@@ -505,23 +521,10 @@ class MillMitraOverlayService : Service() {
             return
         }
 
-        // Auto pre-fill from clipboard if empty
-        try {
-            val clip = clipboardManager.primaryClip
-            val clipboardText = if (clip != null && clip.itemCount > 0) {
-                clip.getItemAt(0)?.text?.toString()?.trim()
-            } else null
-
-            if (!clipboardText.isNullOrBlank() && etInputText?.text.isNullOrBlank()) {
-                etInputText?.setText(clipboardText)
-                etInputText?.setSelection(clipboardText.length)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-
+        // Always open Check Shift Report with a clean empty box (user taps Paste when ready)
+        etInputText?.setText("")
         currentInputBoxMode = InputBoxMode.VERIFY
-        etInputText?.hint = "Paste draft shift report to check math & spelling..."
+        etInputText?.hint = "Tap Paste below or type your draft shift report..."
         btnTranslateAction?.text = "Check (जाँचें)"
         btnTranslateAction?.setBackgroundResource(R.drawable.bg_button_amber)
 

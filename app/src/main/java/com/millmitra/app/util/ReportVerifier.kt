@@ -151,7 +151,7 @@ object ReportVerifier {
             MathVerificationLine(
                 label = label,
                 isCorrect = true,
-                hindiText = "$label: $exprStr = $expectedStr$unitSuffix ✓ (सही है)",
+                hindiText = "$label: $exprStr = $expectedStr$unitSuffix (सही है)",
                 expectedValue = expectedStr,
                 claimedValue = claimedStr
             )
@@ -185,7 +185,7 @@ object ReportVerifier {
             MathVerificationLine(
                 label = label,
                 isCorrect = true,
-                hindiText = "$label: $exprStr = $expectedStr $unit ✓ (सही है)",
+                hindiText = "$label: $exprStr = $expectedStr $unit (सही है)",
                 expectedValue = expectedStr,
                 claimedValue = claimedStr
             )
