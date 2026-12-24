@@ -265,6 +265,69 @@
                 </androidx.cardview.widget.CardView>
             </LinearLayout>
 
+            <!-- Full-Width Quick Action: Check Shift Report (Math, Spelling & Grammar) -->
+            <androidx.cardview.widget.CardView
+                android:id="@+id/btnQuickVerify"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp"
+                app:cardBackgroundColor="#FFFBEB">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:padding="14dp">
+
+                    <ImageView
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:padding="8dp"
+                        android:src="@drawable/ic_check_shield"
+                        android:background="@drawable/bg_button_amber"
+                        app:tint="#FFFFFF"
+                        android:layout_marginEnd="12dp"
+                        android:contentDescription="Check Shift Report" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Check Shift Report (रिपोर्ट जाँचें)"
+                            android:textColor="#92400E"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Verify 3-shift totals, spelling, grammar &amp; acronyms"
+                            android:textColor="#B45309"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="›"
+                        android:textColor="#B45309"
+                        android:textSize="24sp"
+                        android:textStyle="bold"
+                        android:paddingStart="6dp" />
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
             <!-- Card 2: Permissions Status (Step-by-Step, only if permissions missing) -->
             <androidx.cardview.widget.CardView
                 android:id="@+id/cardPermissions"
@@ -571,7 +634,77 @@
                 android:background="@drawable/bg_search_box"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
-                android:layout_marginBottom="12dp" />
+                android:layout_marginBottom="10dp" />
+
+            <!-- Quick Filter Chips -->
+            <HorizontalScrollView
+                android:id="@+id/layoutFilterChips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none"
+                android:layout_marginBottom="12dp">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/chipAll"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:text="All"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        android:textColor="#FFFFFF"
+                        android:background="@drawable/bg_filter_chip_active"
+                        android:gravity="center"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:layout_marginEnd="8dp" />
+
+                    <TextView
+                        android:id="@+id/chipDecode"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:text="Decode"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text_secondary"
+                        android:background="@drawable/bg_filter_chip_idle"
+                        android:gravity="center"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:layout_marginEnd="8dp" />
+
+                    <TextView
+                        android:id="@+id/chipVoice"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:text="Voice"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text_secondary"
+                        android:background="@drawable/bg_filter_chip_idle"
+                        android:gravity="center"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:layout_marginEnd="8dp" />
+
+                    <TextView
+                        android:id="@+id/chipCheck"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:text="Check"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text_secondary"
+                        android:background="@drawable/bg_filter_chip_idle"
+                        android:gravity="center"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp" />
+                </LinearLayout>
+            </HorizontalScrollView>
 
             <!-- Empty State -->
             <androidx.cardview.widget.CardView

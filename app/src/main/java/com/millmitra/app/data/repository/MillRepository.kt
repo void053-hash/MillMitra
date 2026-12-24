@@ -124,6 +124,65 @@ class MillRepository(
     }
 
     /**
+     * Audits a draft shift report: Gemini fixes context/spelling/grammar and extracts equations,
+     * while ReportVerifier computes exact BigDecimal / HH:MM math locally in Kotlin.
+     */
+    suspend fun verifyShiftReport(
+        draftText: String,
+        apiKey: String
+    ): Result<com.millmitra.app.util.ReportVerifier.VerifiedReportResult> {
+        return withContext(Dispatchers.IO) {
+            val request = RetrofitClient.createVerifyReportRequest(draftText)
+            var lastErrorMessage = "Failed to verify report."
+
+            for (model in candidateModels) {
+                try {
+                    val modelRequest = adaptRequestForModel(model, request)
+                    val response = apiService.generateContent(
+                        model = model,
+                        apiKey = apiKey,
+                        request = modelRequest
+                    )
+
+                    if (response.isSuccessful && response.body() != null) {
+                        val rawJson = response.body()?.extractText()
+                        if (!rawJson.isNullOrBlank()) {
+                            val verified = com.millmitra.app.util.ReportVerifier.parseAndVerify(draftText, rawJson)
+                            saveHistoryEntry(
+                                entryType = EntryType.VERIFY_REPORT,
+                                inputText = draftText,
+                                outputText = verified.correctedMessage,
+                                detectedTags = if (verified.isAllGood) "ALL_GOOD" else "FIXES_${verified.totalFixesCount}"
+                            )
+                            return@withContext Result.success(verified)
+                        } else {
+                            lastErrorMessage = "AI returned an empty verification response."
+                        }
+                    } else {
+                        val code = response.code()
+                        val rawError = response.errorBody()?.string()
+                        lastErrorMessage = parseUserFriendlyErrorMessage(code, rawError)
+
+                        if (code == 400 && !lastErrorMessage.contains("API Key", ignoreCase = true) ||
+                            code == 404 || code == 500 || code == 502 || code == 503 || code == 504) {
+                            android.util.Log.w("MillMitra", "Verify model $model returned $code, trying fallback...")
+                            continue
+                        }
+                        if (code == 400 || code == 401 || code == 403 || code == 429) {
+                            return@withContext Result.failure(Exception(lastErrorMessage))
+                        }
+                    }
+                } catch (e: IOException) {
+                    lastErrorMessage = "Network error: Please check your internet connection and try again."
+                } catch (e: Exception) {
+                    lastErrorMessage = e.localizedMessage ?: "Unexpected error during report check."
+                }
+            }
+            Result.failure(Exception(lastErrorMessage))
+        }
+    }
+
+    /**
      * Adjusts thinkingLevel per model family so frontier models (Gemini 4 Hydrogen / 3.6 Flash)
      * never fail with INVALID_ARGUMENT when falling back from Flash Lite models.
      */
@@ -214,6 +273,7 @@ class MillRepository(
                     val offlineFallback = when (entryType) {
                         EntryType.TRANSLATE_DECODE -> com.millmitra.app.util.MillOfflineTranslator.decodeEnglishToHindiOffline(inputText)
                         EntryType.DICTATE_REPORT -> com.millmitra.app.util.MillOfflineTranslator.dictateHinglishToEnglishOffline(inputText)
+                        EntryType.VERIFY_REPORT -> inputText
                     }
                     saveHistoryEntry(
                         entryType = entryType,
@@ -269,7 +329,12 @@ class MillRepository(
     /**
      * Stores entry in local Room database and triggers an auto-pruning of records older than 7 days.
      */
-    suspend fun saveHistoryEntry(entryType: EntryType, inputText: String, outputText: String): Long {
+    suspend fun saveHistoryEntry(
+        entryType: EntryType,
+        inputText: String,
+        outputText: String,
+        detectedTags: String? = null
+    ): Long {
         return withContext(Dispatchers.IO) {
             // Prune records older than 7 days first
             val cutoff = MillMitraDatabase.getSevenDayCutoffTimestamp()
@@ -279,7 +344,8 @@ class MillRepository(
                 entryType = entryType,
                 inputText = inputText,
                 outputText = outputText,
-                timestamp = System.currentTimeMillis()
+                timestamp = System.currentTimeMillis(),
+                detectedTags = detectedTags
             )
             millEntryDao.insertEntry(entry)
         }

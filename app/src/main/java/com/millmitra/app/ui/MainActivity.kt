@@ -24,6 +24,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.millmitra.app.MillMitraApp
 import com.millmitra.app.R
+import com.millmitra.app.data.local.EntryType
 import com.millmitra.app.databinding.ActivityMainBinding
 import com.millmitra.app.service.MillMitraOverlayService
 import kotlinx.coroutines.launch
@@ -73,6 +74,7 @@ class MainActivity : AppCompatActivity() {
         setupServiceToggle()
         setupQuickActions()
         setupSearchFilter()
+        setupFilterChips()
         setupPermissionCard()
         observeHistory()
     }
@@ -255,6 +257,40 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             launchOverlayAction(MillMitraOverlayService.ACTION_START_DICTATE)
+        }
+        binding.btnQuickVerify.setOnClickListener {
+            launchOverlayAction(MillMitraOverlayService.ACTION_OPEN_VERIFY)
+        }
+    }
+
+    private fun setupFilterChips() {
+        val chips = listOf(
+            binding.chipAll to null,
+            binding.chipDecode to EntryType.TRANSLATE_DECODE,
+            binding.chipVoice to EntryType.DICTATE_REPORT,
+            binding.chipCheck to EntryType.VERIFY_REPORT
+        )
+
+        fun updateSelection(selectedView: View) {
+            for ((chip, _) in chips) {
+                val active = chip == selectedView
+                chip.setBackgroundResource(
+                    if (active) R.drawable.bg_filter_chip_active else R.drawable.bg_filter_chip_idle
+                )
+                chip.setTextColor(
+                    ContextCompat.getColor(
+                        this,
+                        if (active) android.R.color.white else R.color.text_secondary
+                    )
+                )
+            }
+        }
+
+        for ((chip, type) in chips) {
+            chip.setOnClickListener {
+                updateSelection(chip)
+                viewModel.setFilterType(type)
+            }
         }
     }
 

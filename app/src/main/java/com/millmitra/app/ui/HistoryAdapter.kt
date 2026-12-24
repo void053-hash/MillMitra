@@ -47,6 +47,19 @@ class HistoryAdapter(
                         ContextCompat.getColor(binding.root.context, android.R.color.white)
                     )
                 }
+                EntryType.VERIFY_REPORT -> {
+                    val isAllGood = entry.detectedTags == "ALL_GOOD"
+                    binding.tvTypeBadge.text = if (isAllGood) "REPORT CHECK ✓" else "REPORT CHECK"
+                    binding.tvTypeBadge.setBackgroundResource(R.drawable.bg_chip_blue)
+                    val bgColor = if (isAllGood) R.color.mill_emerald_dark else R.color.accent_amber
+                    ViewCompat.setBackgroundTintList(
+                        binding.tvTypeBadge,
+                        ColorStateList.valueOf(ContextCompat.getColor(binding.root.context, bgColor))
+                    )
+                    binding.tvTypeBadge.setTextColor(
+                        ContextCompat.getColor(binding.root.context, android.R.color.white)
+                    )
+                }
             }
 
             // Relative time formatting, e.g., "5 mins ago"

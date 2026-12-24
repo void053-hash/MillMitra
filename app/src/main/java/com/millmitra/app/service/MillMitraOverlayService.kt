@@ -65,6 +65,10 @@ class MillMitraOverlayService : Service() {
     private var tvInputPreview: TextView? = null
     private var scrollOutputContainer: View? = null
     private var tvOutputText: EditText? = null
+    private var btnCornerCopy: ImageButton? = null
+    private var tvVerifyBanner: TextView? = null
+    private var layoutVerifyChanges: View? = null
+    private var layoutVerifyItemsContainer: android.widget.LinearLayout? = null
     private var progressBar: ProgressBar? = null
     private var btnCopyClipboard: Button? = null
     private var btnShareWhatsApp: Button? = null
@@ -76,6 +80,9 @@ class MillMitraOverlayService : Service() {
     private var btnPasteClipboard: View? = null
     private var btnClearInput: View? = null
     private var btnTranslateAction: Button? = null
+
+    private enum class InputBoxMode { DECODE, VERIFY }
+    private var currentInputBoxMode = InputBoxMode.DECODE
 
     // Unlimited Recording Studio UI references
     private var layoutRecordingStudio: View? = null
@@ -144,6 +151,9 @@ class MillMitraOverlayService : Service() {
             ACTION_OPEN_DECODE -> {
                 openDecodeMode()
             }
+            ACTION_OPEN_VERIFY -> {
+                openVerifyMode()
+            }
             ACTION_START_DICTATE -> {
                 handleDictateAction()
             }
@@ -193,12 +203,14 @@ class MillMitraOverlayService : Service() {
             val ivDragHandle = bubbleView?.findViewById<ImageView>(R.id.ivDragHandle)
             val btnTranslate = bubbleView?.findViewById<ImageButton>(R.id.btnActionTranslate)
             val btnMic = bubbleView?.findViewById<ImageButton>(R.id.btnActionMic)
+            val btnVerify = bubbleView?.findViewById<ImageButton>(R.id.btnActionVerify)
             val btnDismiss = bubbleView?.findViewById<ImageButton>(R.id.btnDismissOverlay)
 
             // Cohesive Executive Slate Palette for floating capsule dock
             ivDragHandle?.setColorFilter(android.graphics.Color.parseColor("#94A3B8"))
             btnTranslate?.setColorFilter(android.graphics.Color.parseColor("#60A5FA"))
             btnMic?.setColorFilter(android.graphics.Color.parseColor("#34D399"))
+            btnVerify?.setColorFilter(android.graphics.Color.parseColor("#FBBF24"))
             btnDismiss?.setColorFilter(android.graphics.Color.WHITE)
 
             // Reveal dismiss button on tap & hold (long press)
@@ -245,9 +257,14 @@ class MillMitraOverlayService : Service() {
                 openDecodeMode()
             }
 
-            // Dictate / SpeechRecognizer Action
+            // Dictate / Unlimited Voice Recording Action
             btnMic?.setOnClickListener {
                 handleDictateAction()
+            }
+
+            // Check & Verify Shift Report Action (Math + Spelling + Grammar)
+            btnVerify?.setOnClickListener {
+                openVerifyMode()
             }
 
             windowManager.addView(bubbleView, bubbleParams)
@@ -293,6 +310,10 @@ class MillMitraOverlayService : Service() {
             tvInputPreview = cardView?.findViewById(R.id.tvInputPreview)
             scrollOutputContainer = cardView?.findViewById(R.id.scrollOutputContainer)
             tvOutputText = cardView?.findViewById(R.id.tvOutputText)
+            btnCornerCopy = cardView?.findViewById(R.id.btnCornerCopy)
+            tvVerifyBanner = cardView?.findViewById(R.id.tvVerifyBanner)
+            layoutVerifyChanges = cardView?.findViewById(R.id.layoutVerifyChanges)
+            layoutVerifyItemsContainer = cardView?.findViewById(R.id.layoutVerifyItemsContainer)
             progressBar = cardView?.findViewById(R.id.progressBar)
             btnCopyClipboard = cardView?.findViewById(R.id.btnCopyClipboard)
             btnShareWhatsApp = cardView?.findViewById(R.id.btnShareWhatsApp)
@@ -307,6 +328,17 @@ class MillMitraOverlayService : Service() {
             btnPasteClipboard = cardView?.findViewById(R.id.btnPasteClipboard)
             btnClearInput = cardView?.findViewById(R.id.btnClearInput)
             btnTranslateAction = cardView?.findViewById(R.id.btnTranslateAction)
+
+            val copyOutputAction = {
+                val textToCopy = tvOutputText?.text?.toString()
+                if (!textToCopy.isNullOrBlank()) {
+                    val sanitized = TextSanitizer.sanitizeForDisplay(textToCopy)
+                    val clip = ClipData.newPlainText("MillMitra", sanitized)
+                    clipboardManager.setPrimaryClip(clip)
+                    Toast.makeText(this, getString(R.string.copied), Toast.LENGTH_SHORT).show()
+                }
+            }
+            btnCornerCopy?.setOnClickListener { copyOutputAction() }
 
             layoutRecordingStudio = cardView?.findViewById(R.id.layoutRecordingStudio)
             tvRecordingTimer = cardView?.findViewById(R.id.tvRecordingTimer)
@@ -351,6 +383,10 @@ class MillMitraOverlayService : Service() {
                 etInputText?.setText("")
                 tvOutputText?.setText("")
                 scrollOutputContainer?.visibility = View.GONE
+                btnCornerCopy?.visibility = View.GONE
+                tvVerifyBanner?.visibility = View.GONE
+                layoutVerifyChanges?.visibility = View.GONE
+                layoutVerifyItemsContainer?.removeAllViews()
                 layoutVocabulary?.visibility = View.GONE
                 tvVocabContent?.text = ""
                 btnCopyClipboard?.visibility = View.GONE
@@ -358,7 +394,10 @@ class MillMitraOverlayService : Service() {
             }
 
             btnTranslateAction?.setOnClickListener {
-                executeDecodeTranslation()
+                when (currentInputBoxMode) {
+                    InputBoxMode.DECODE -> executeDecodeTranslation()
+                    InputBoxMode.VERIFY -> executeVerifyReport()
+                }
             }
 
             btnCopyClipboard?.setOnClickListener {
@@ -435,6 +474,11 @@ class MillMitraOverlayService : Service() {
             e.printStackTrace()
         }
 
+        currentInputBoxMode = InputBoxMode.DECODE
+        etInputText?.hint = "Paste or type English message here..."
+        btnTranslateAction?.text = "Decode (अर्थ)"
+        btnTranslateAction?.setBackgroundResource(R.drawable.bg_button)
+
         showCard(
             modeTitle = "Decode: English ➔ Hindi",
             inputPreview = "",
@@ -442,6 +486,180 @@ class MillMitraOverlayService : Service() {
             showProgress = false,
             isDecodeMode = true
         )
+    }
+
+    /**
+     * Action 3: Opens Report Check Mode so Dad can paste a draft shift report and verify
+     * spelling, grammar, paper mill terminology, and exact 3-shift math totals.
+     */
+    private fun openVerifyMode() {
+        val apiKey = app.getApiKey()
+        if (apiKey.isBlank() || apiKey == "YOUR_GEMINI_API_KEY_HERE") {
+            showCard(
+                modeTitle = "Setup Required",
+                inputPreview = "Gemini API Key missing",
+                initialOutput = "Please open the MillMitra app to configure your Gemini API Key.",
+                showProgress = false,
+                isDecodeMode = false
+            )
+            return
+        }
+
+        // Auto pre-fill from clipboard if empty
+        try {
+            val clip = clipboardManager.primaryClip
+            val clipboardText = if (clip != null && clip.itemCount > 0) {
+                clip.getItemAt(0)?.text?.toString()?.trim()
+            } else null
+
+            if (!clipboardText.isNullOrBlank() && etInputText?.text.isNullOrBlank()) {
+                etInputText?.setText(clipboardText)
+                etInputText?.setSelection(clipboardText.length)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
+        currentInputBoxMode = InputBoxMode.VERIFY
+        etInputText?.hint = "Paste draft shift report to check math & spelling..."
+        btnTranslateAction?.text = "Check (जाँचें)"
+        btnTranslateAction?.setBackgroundResource(R.drawable.bg_button_amber)
+
+        showCard(
+            modeTitle = "Check: Math & Spelling",
+            inputPreview = "",
+            initialOutput = "",
+            showProgress = false,
+            isDecodeMode = true
+        )
+    }
+
+    /**
+     * Runs contextual spelling, grammar, shorthand & deterministic BigDecimal math verification.
+     */
+    private fun executeVerifyReport() {
+        val draftReport = etInputText?.text?.toString()?.trim()
+        if (draftReport.isNullOrBlank()) {
+            Toast.makeText(this, "Please paste or type your draft report first", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val apiKey = app.getApiKey()
+        if (apiKey.isBlank() || apiKey == "YOUR_GEMINI_API_KEY_HERE") {
+            Toast.makeText(this, "Please configure your Gemini API Key in MillMitra", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        hideKeyboard()
+        progressBar?.visibility = View.VISIBLE
+        tvVerifyBanner?.visibility = View.GONE
+        layoutVerifyChanges?.visibility = View.GONE
+        layoutVerifyItemsContainer?.removeAllViews()
+        layoutVocabulary?.visibility = View.GONE
+        btnCornerCopy?.visibility = View.GONE
+        btnCopyClipboard?.visibility = View.GONE
+        btnShareWhatsApp?.visibility = View.GONE
+        scrollOutputContainer?.visibility = View.VISIBLE
+        tvOutputText?.setText("Checking shift totals, spelling & grammar...")
+
+        serviceScope.launch {
+            val result = repository.verifyShiftReport(draftReport, apiKey)
+            progressBar?.visibility = View.GONE
+
+            result.onSuccess { verified ->
+                tvOutputText?.setText(verified.correctedMessage)
+                scrollOutputContainer?.visibility = View.VISIBLE
+                btnCornerCopy?.visibility = View.VISIBLE
+                btnCopyClipboard?.text = getString(R.string.copy_to_clipboard)
+                btnCopyClipboard?.visibility = View.VISIBLE
+                btnShareWhatsApp?.visibility = View.VISIBLE
+
+                if (verified.isAllGood) {
+                    tvModeBadge?.text = "Report Verified ✓"
+                    tvVerifyBanner?.text = "✅ सब सही है! कोई गलती नहीं मिली।"
+                    tvVerifyBanner?.setTextColor(android.graphics.Color.parseColor("#065F46"))
+                    tvVerifyBanner?.setBackgroundResource(R.drawable.bg_verify_ok_banner)
+                    tvVerifyBanner?.visibility = View.VISIBLE
+                } else {
+                    val count = verified.totalFixesCount.coerceAtLeast(1)
+                    tvModeBadge?.text = "Corrections Ready"
+                    tvVerifyBanner?.text = if (verified.hasMathErrors) {
+                        "⚠️ गणित व टेक्स्ट में $count सुधार मिले — नीचे जाँचें"
+                    } else {
+                        "⚠️ $count छोटे सुधार मिले — नीचे जाँचें"
+                    }
+                    tvVerifyBanner?.setTextColor(android.graphics.Color.parseColor("#92400E"))
+                    tvVerifyBanner?.setBackgroundResource(R.drawable.bg_verify_warn_banner)
+                    tvVerifyBanner?.visibility = View.VISIBLE
+                }
+
+                renderVerifyChanges(verified)
+            }.onFailure { error ->
+                tvVerifyBanner?.visibility = View.GONE
+                layoutVerifyChanges?.visibility = View.GONE
+                btnCornerCopy?.visibility = View.GONE
+                scrollOutputContainer?.visibility = View.VISIBLE
+                tvOutputText?.setText("Error: ${error.localizedMessage ?: "Failed to check report."}")
+            }
+        }
+    }
+
+    private fun renderVerifyChanges(verified: com.millmitra.app.util.ReportVerifier.VerifiedReportResult) {
+        val container = layoutVerifyItemsContainer ?: return
+        container.removeAllViews()
+
+        val hasAnyLine = verified.mathLines.isNotEmpty() ||
+                verified.textChangesHi.isNotEmpty() ||
+                verified.contextNotesHi.isNotEmpty()
+
+        if (!hasAnyLine) {
+            layoutVerifyChanges?.visibility = View.GONE
+            return
+        }
+
+        val density = resources.displayMetrics.density
+        val padH = (11 * density).toInt()
+        val padV = (7 * density).toInt()
+        val marginB = (6 * density).toInt()
+
+        fun addRow(text: String, bgRes: Int, textColorHex: String) {
+            val tv = TextView(container.context).apply {
+                this.text = text
+                textSize = 13f
+                setTextColor(android.graphics.Color.parseColor(textColorHex))
+                setBackgroundResource(bgRes)
+                setPadding(padH, padV, padH, padV)
+                setLineSpacing(2 * density, 1f)
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = marginB
+                }
+            }
+            container.addView(tv)
+        }
+
+        // Math lines first so calculation mismatches pop immediately
+        for (math in verified.mathLines) {
+            if (!math.isCorrect) {
+                addRow("🧮 ${math.hindiText}", R.drawable.bg_math_error_pill, "#991B1B")
+            } else {
+                addRow("✅ ${math.hindiText}", R.drawable.bg_verify_ok_banner, "#065F46")
+            }
+        }
+
+        // Spelling & grammar fixes
+        for (change in verified.textChangesHi) {
+            addRow("✏️ $change", R.drawable.bg_verify_warn_banner, "#78350F")
+        }
+
+        // Context / missing unit tips
+        for (note in verified.contextNotesHi) {
+            addRow("ℹ️ $note", R.drawable.bg_vocab_box, "#1E3A8A")
+        }
+
+        layoutVerifyChanges?.visibility = View.VISIBLE
     }
 
     /**
@@ -549,6 +767,10 @@ class MillMitraOverlayService : Service() {
         (bubbleView as? com.millmitra.app.ui.view.DraggableBubbleLayout)?.setRecordingActive(true)
         tvModeBadge?.text = "Dictate: Unlimited Voice Note"
         tvInputPreview?.visibility = View.GONE
+        tvVerifyBanner?.visibility = View.GONE
+        layoutVerifyChanges?.visibility = View.GONE
+        layoutVerifyItemsContainer?.removeAllViews()
+        btnCornerCopy?.visibility = View.GONE
         layoutDecodeInput?.visibility = View.GONE
         scrollOutputContainer?.visibility = View.GONE
         layoutVocabulary?.visibility = View.GONE
@@ -758,8 +980,18 @@ class MillMitraOverlayService : Service() {
                     if (view.parent != null) {
                         windowManager.removeView(view)
                     }
+                    view.alpha = 0f
+                    view.scaleX = 0.96f
+                    view.scaleY = 0.96f
                     windowManager.addView(view, cardParams)
                     isCardShowing = true
+                    view.animate()
+                        .alpha(1f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(170L)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator())
+                        .start()
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
@@ -782,6 +1014,10 @@ class MillMitraOverlayService : Service() {
     ) {
         (bubbleView as? com.millmitra.app.ui.view.DraggableBubbleLayout)?.cancelDim()
         layoutRecordingStudio?.visibility = View.GONE
+        tvVerifyBanner?.visibility = View.GONE
+        layoutVerifyChanges?.visibility = View.GONE
+        layoutVerifyItemsContainer?.removeAllViews()
+        btnCornerCopy?.visibility = View.GONE
         tvModeBadge?.text = modeTitle
         tvInputPreview?.text = inputPreview
         tvOutputText?.setText(initialOutput)
@@ -853,7 +1089,7 @@ class MillMitraOverlayService : Service() {
             showCard(
                 modeTitle = "MillMitra Assistant",
                 inputPreview = "Ready for mill actions",
-                initialOutput = "• Tap Translate to decode English messages into Hindi.\n• Tap Mic to record unlimited Hinglish shift notes (no 5-10s cutoff).",
+                initialOutput = "• Paper-Pen: Decode English messages into Hindi.\n• Mic: Record unlimited Hinglish shift notes (~2.5s).\n• Shield ✓: Check 3-shift math, spelling & grammar.",
                 showProgress = false,
                 isDecodeMode = false
             )
@@ -967,6 +1203,7 @@ class MillMitraOverlayService : Service() {
         const val NOTIFICATION_ID = 2026
         const val ACTION_STOP_SERVICE = "com.millmitra.app.ACTION_STOP_SERVICE"
         const val ACTION_OPEN_DECODE = "com.millmitra.app.ACTION_OPEN_DECODE"
+        const val ACTION_OPEN_VERIFY = "com.millmitra.app.ACTION_OPEN_VERIFY"
         const val ACTION_START_DICTATE = "com.millmitra.app.ACTION_START_DICTATE"
         const val ACTION_PROCESS_VOICE_TEXT = "com.millmitra.app.ACTION_PROCESS_VOICE_TEXT"
         const val EXTRA_VOICE_TEXT = "extra_voice_text"

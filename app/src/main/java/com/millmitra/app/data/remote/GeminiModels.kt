@@ -59,7 +59,10 @@ data class GeminiGenerationConfig(
     val maxOutputTokens: Int = 1024,
 
     @SerializedName("thinkingConfig")
-    val thinkingConfig: GeminiThinkingConfig? = null
+    val thinkingConfig: GeminiThinkingConfig? = null,
+
+    @SerializedName("responseMimeType")
+    val responseMimeType: String? = null
 )
 
 /**

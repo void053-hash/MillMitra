@@ -30,6 +30,7 @@ data class MillEntry(
 )
 
 enum class EntryType {
-    TRANSLATE_DECODE, // English -> Conversational Hinglish (Preserving mill terms)
-    DICTATE_REPORT    // Hinglish audio -> Simple direct English shift report
+    TRANSLATE_DECODE, // English -> Pure Devanagari Hindi (phonetic mill terms)
+    DICTATE_REPORT,   // Hinglish audio -> Simple direct English shift report
+    VERIFY_REPORT     // Draft shift report -> Context, spelling, grammar & exact math verification
 }
